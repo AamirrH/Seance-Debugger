@@ -268,8 +268,11 @@
     const chars = name.toUpperCase().split("");
     const nameFont = `700 ${W * 0.034}px Cinzel, serif`;
     g.font = nameFont;
-    const maxNameWidth = W * 0.59;
-    const bannerWidth = Math.min(g.measureText(chars.join("\u2009")).width, maxNameWidth) + W * 0.095;
+    const nameMetrics = g.measureText(chars.join("\u2009"));
+    const nameBaseline = (H + nameMetrics.actualBoundingBoxAscent - nameMetrics.actualBoundingBoxDescent) / 2;
+    const maxNameWidth = W * 0.49;
+    const bannerWidth = Math.min(nameMetrics.width, maxNameWidth) + W * 0.095;
+    const bannerHeight = H * 0.075;
     const bannerLeft = (W - bannerWidth) / 2;
     const banner = g.createLinearGradient(bannerLeft, 0, bannerLeft + bannerWidth, 0);
     banner.addColorStop(0, "rgba(23, 13, 8, 0)");
@@ -296,6 +299,15 @@
       // 2. Live atmosphere (smoke + candles) — drawn over the board
       drawSmoke(g, W, H, smoke, time);
       drawCandles(g, W, H, glow, time);
+
+      // Center the reveal on the viewport while the moving lens stays in front.
+      if (shown.length) {
+        g.fillStyle = banner;
+        g.fillRect(bannerLeft, (H - bannerHeight) / 2, bannerWidth, bannerHeight);
+        g.textAlign = "center";
+        g.fillStyle = "#ffe2a0";
+        g.fillText(shown.join("\u2009"), W / 2, nameBaseline, maxNameWidth);
+      }
 
       // 3. Planchette
       const bottomScale = (visibleBottom - H * 0.01 - pos.y) / (ph * (1 - LENS_Y));
@@ -337,16 +349,6 @@
       g.strokeStyle = "#e9c77b";
       g.lineWidth = W * 0.0026;
       g.stroke();
-
-      // 5. Name banner
-      if (shown.length) {
-        g.fillStyle = banner;
-        g.fillRect(bannerLeft, H * 0.519, bannerWidth, H * 0.068);
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillStyle = "#ffe2a0";
-        g.fillText(shown.join("\u2009"), W / 2, H * 0.553, maxNameWidth);
-      }
     }
 
     // ── rAF loop helper ────────────────────────────────────────────────────
