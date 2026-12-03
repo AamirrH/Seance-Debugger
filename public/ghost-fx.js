@@ -227,12 +227,13 @@
   async function spell(container, name) {
     skipped = false;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fontFamily = getComputedStyle(container).getPropertyValue("--font-mono").trim() || "monospace";
 
     const [board, raw, map] = await Promise.all([
       load(BOARD_SRC),
       load(PLANCHETTE_SRC),
       fetch(LETTER_MAP_URL).then(r => r.json()),
-      document.fonts.load("700 40px Cinzel").catch(() => {}),
+      document.fonts.load(`700 40px ${fontFamily}`).catch(() => {}),
     ]);
 
     if (skipped) return;
@@ -266,8 +267,7 @@
 
     const at = ch => ({ x: map[ch].x / 100 * W, y: map[ch].y / 100 * H });
     const chars = name.toUpperCase().split("");
-    const nameFont = `700 ${W * 0.034}px Cinzel, serif`;
-    g.font = nameFont;
+    g.font = `700 ${W * 0.034}px ${fontFamily}`;
     const nameMetrics = g.measureText(chars.join("\u2009"));
     const nameBaseline = (H + nameMetrics.actualBoundingBoxAscent - nameMetrics.actualBoundingBoxDescent) / 2;
     const maxNameWidth = W * 0.49;
