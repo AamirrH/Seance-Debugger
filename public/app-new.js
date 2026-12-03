@@ -37,6 +37,7 @@ const uploadError    = document.getElementById("upload-error");
 const uploadLoading  = document.getElementById("upload-loading");
 const uploadFilename = document.getElementById("upload-filename");
 const uploadBlackout = document.getElementById("upload-blackout");
+const uploadMist     = document.getElementById("upload-mist");
 
 const screenOuija    = document.getElementById("screen-ouija");
 const ouijaStage     = document.getElementById("ouija-stage");
@@ -50,14 +51,17 @@ const terminalInput    = document.getElementById("terminal-input");
 const ghostImg         = document.getElementById("ghost-img");
 
 const transitionOverlay = document.getElementById("transition-overlay");
+let stopUploadSmoke;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // UTILITIES
 // ══════════════════════════════════════════════════════════════════════════════
 
 function showScreen(screen) {
+  stopUploadSmoke?.();
   [screenUpload, screenOuija, screenTerminal].forEach(s => s.style.display = "none");
   screen.style.display = "flex";
+  stopUploadSmoke = screen === screenUpload ? GhostFX.playDeskSmoke(uploadMist) : undefined;
 }
 
 function showUploadError(msg) { uploadError.textContent = msg; uploadError.hidden = false; }

@@ -279,42 +279,10 @@ html, body {
 }
 
 .upload-mist {
-  inset: 77% 0 -6%;
-  mask-image: linear-gradient(transparent, #000 29%);
-}
-
-.upload-mist::before,
-.upload-mist::after {
-  position: absolute;
-  inset: 0 -12%;
-  content: '';
-  opacity: 0.72;
-}
-
-.upload-mist::before {
-  background:
-    radial-gradient(ellipse 21% 29% at 18% 73%, #86c9a988, transparent),
-    radial-gradient(ellipse 31% 34% at 49% 96%, #518c6f69, transparent),
-    radial-gradient(ellipse 26% 35% at 85% 62%, #75bb9a88, transparent);
-  animation: upload-mist-drift 8s ease-in-out infinite alternate;
-}
-
-.upload-mist::after {
-  background:
-    radial-gradient(ellipse 19% 35% at 13% 53%, #5a977b80, transparent),
-    radial-gradient(ellipse 27% 24% at 34% 86%, #96d4b397, transparent),
-    radial-gradient(ellipse 23% 32% at 78% 83%, #86ccab87, transparent);
-  animation: upload-mist-roll 11s -4s ease-in-out infinite alternate;
-}
-
-@keyframes upload-mist-drift {
-  from { opacity: 0.58; transform: translate(-8%, 4%) scaleY(0.84); }
-  to { opacity: 0.93; transform: translate(8%, -10%) scaleY(1.12); }
-}
-
-@keyframes upload-mist-roll {
-  from { opacity: 0.47; transform: translate(9%, 5%) skewX(-8deg); }
-  to { opacity: 0.88; transform: translate(-11%, -11%) skewX(9deg); }
+  inset: auto 0 0;
+  width: 100%;
+  height: 25%;
+  mask-image: linear-gradient(transparent, #000 22%);
 }
 
 #upload-blackout {
@@ -355,8 +323,6 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   #screen-upload .upload-candle::before,
   #screen-upload .upload-candle::after,
-  #screen-upload .upload-mist::before,
-  #screen-upload .upload-mist::after,
   #screen-upload #upload-blackout {
     animation: none;
   }
