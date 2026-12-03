@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style-new.css" />
 </head>
 <body>
@@ -15,35 +16,44 @@
        SCREEN 1: UPLOAD
        ══════════════════════════════════════════════════════════════════════ -->
   <div id="screen-upload" class="screen">
-    <div class="stage">
-      <div class="upload-content">
-        <h1 class="upload-title">Terminal Ghost Debugger</h1>
-        <p class="upload-subtitle">Summon the spirit of your crashed service</p>
+    <div class="upload-scene">
+      <div class="upload-candle" aria-hidden="true" style="--x: 1.2%; --y: 1.5%; --flicker: 2.7s; --phase: -0.7s"></div>
+      <div class="upload-candle" aria-hidden="true" style="--x: 12.3%; --y: 5.6%; --flicker: 3.6s; --phase: -2.1s"></div>
+      <div class="upload-candle" aria-hidden="true" style="--x: 5.8%; --y: 26.8%; --flicker: 2.3s; --phase: -1.3s"></div>
+      <div class="upload-candle" aria-hidden="true" style="--x: 98.6%; --y: 5.2%; --flicker: 4.1s; --phase: -2.9s"></div>
+      <div class="upload-mist" aria-hidden="true"></div>
 
-        <div class="drop-zone" id="drop-zone">
-          <div class="drop-skull">&#9760;</div>
-          <p class="drop-label">Bury a crash</p>
-          <p class="drop-hint">Drop a log file here or click to upload</p>
+      <div class="upload-content">
+        <header class="upload-heading">
+          <h1 class="upload-title">Terminal Ghost Debugger</h1>
+          <p class="upload-subtitle">Bury a crash to summon its ghost</p>
+        </header>
+
+        <div class="upload-file">
+          <button type="button" class="drop-zone" id="drop-zone">
+            <strong class="drop-label">Lay your logs here</strong>
+            <span class="drop-browse">Browse files</span>
+          </button>
           <input type="file" id="file-input" accept=".log,.txt,.json,.out,.err" hidden />
+          <span class="upload-filename" id="upload-filename" role="status" hidden></span>
         </div>
 
         <div class="paste-section">
-          <label for="paste-text" class="paste-label">Or paste your stack trace:</label>
-          <textarea id="paste-text" class="paste-area" rows="8"
-            placeholder="Paste error logs, stack traces, or thread dumps here..."></textarea>
+          <label for="paste-text">Or paste a crash log</label>
+          <textarea id="paste-text" class="paste-area" rows="3" spellcheck="false"></textarea>
         </div>
 
-        <button id="summon-btn" class="btn-summon">Summon</button>
+        <button type="button" id="summon-btn" class="btn-summon">Summon</button>
 
-        <div class="samples-row">
-          <span class="samples-label">Try a sample:</span>
-          <div id="sample-links" class="sample-links"></div>
+        <nav id="sample-links" class="sample-links" aria-label="Sample crashes"></nav>
+
+        <div class="upload-status">
+          <div id="upload-error" class="error-message" role="alert" hidden></div>
+          <div id="upload-loading" role="status" hidden>Summoning the ghost...</div>
         </div>
-
-        <div id="upload-error" class="error-message" hidden></div>
-        <div id="upload-loading" class="loading-message" hidden>Summoning the ghost...</div>
       </div>
     </div>
+    <div id="upload-blackout" aria-hidden="true"></div>
   </div>
 
   <!-- ══════════════════════════════════════════════════════════════════════
