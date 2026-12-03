@@ -242,13 +242,27 @@
     const cv = document.createElement("canvas");
     cv.width  = W;
     cv.height = H;
-    cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:50;background:#000";
+    cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:50;background:#000";
     container.appendChild(cv);
 
     const g  = cv.getContext("2d");
     const pw = W * SIZE;
     const ph = pw * planchette.height / planchette.width;
     const r  = pw * LENS_R;
+
+    let visibleLeft = 0;
+    let visibleBottom = H;
+    const updateCrop = (width, height) => {
+      if (!width || !height) return;
+      // Cover crops symmetrically in board coordinates.
+      visibleLeft = (W - Math.min(W, H * width / height)) / 2;
+      visibleBottom = (H + Math.min(H, W * height / width)) / 2;
+    };
+    updateCrop(cv.clientWidth, cv.clientHeight);
+    const viewportObserver = new ResizeObserver(([{ contentRect }]) => {
+      updateCrop(contentRect.width, contentRect.height);
+    });
+    viewportObserver.observe(cv);
 
     const at = ch => ({ x: map[ch].x / 100 * W, y: map[ch].y / 100 * H });
     const chars = name.toUpperCase().split("");
@@ -284,8 +298,10 @@
       drawCandles(g, W, H, glow, time);
 
       // 3. Planchette
-      const bottomClearance = H * 0.99 - pos.y;
-      const fitScale = Math.max(0.55, bottomClearance / (ph * (1 - LENS_Y)));
+      const bottomScale = (visibleBottom - H * 0.01 - pos.y) / (ph * (1 - LENS_Y));
+      const sideClearance = Math.min(pos.x - visibleLeft, W - visibleLeft - pos.x);
+      const sideScale = (sideClearance - W * 0.004) / r;
+      const fitScale = Math.max(0.35, Math.min(bottomScale, sideScale));
       const s = Math.min(1 + lift * 0.08, fitScale);
       g.save();
       g.translate(pos.x, pos.y);
@@ -374,27 +390,30 @@
     const perLetterMs = TRAVEL_MS + HOLD_MS;
     const k = Math.min(1, MAX_NAME_MS / (chars.length * perLetterMs));
 
-    for (const ch of chars) {
-      if (skipped) break;
-      if (map[ch]) {
-        await travel(at(ch), TRAVEL_MS * k);
-        await animate(HOLD_MS * k, t => {
-          if (!reducedMotion) draw(Math.sin(t * Math.PI * 2) * 0.015);
-        });
-      } else {
-        await animate(400 * k, () => { if (!reducedMotion) draw(); });
+    try {
+      for (const ch of chars) {
+        if (skipped) break;
+        if (map[ch]) {
+          await travel(at(ch), TRAVEL_MS * k);
+          await animate(HOLD_MS * k, t => {
+            if (!reducedMotion) draw(Math.sin(t * Math.PI * 2) * 0.015);
+          });
+        } else {
+          await animate(400 * k, () => { if (!reducedMotion) draw(); });
+        }
+        shown.push(ch);
+        draw();
       }
-      shown.push(ch);
-      draw();
-    }
 
-    // Travel to GOODBYE
-    if (!skipped) {
-      await travel(at("GOODBYE"), 900);
-      await animate(1500, () => { if (!reducedMotion) draw(); });
+      // Travel to GOODBYE
+      if (!skipped) {
+        await travel(at("GOODBYE"), 900);
+        await animate(1500, () => { if (!reducedMotion) draw(); });
+      }
+    } finally {
+      viewportObserver.disconnect();
+      cv.remove();
     }
-
-    cv.remove();
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
