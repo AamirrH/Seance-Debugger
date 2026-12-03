@@ -7,6 +7,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - [x] Screen 2 (Ouija) — animation owned by `public/ghost-fx.js` (`GhostFX.spell`)
 - [x] Screen 2 visual polish — sideways smoke, candle flicker, a centered name reveal, a contact heading, and reduced-motion support
 - [x] Screen 3 (Terminal) — built; ghost cutout via `GhostFX.cutGhost()`
+- [x] Ghost Codex identity, error summary, and cited chat carried through the whole session
 - [x] `public/ghost-fx.js` — single-canvas Ouija engine + planchette/ghost cutout
 - [x] `public/letterMap.json` — calibrated letter positions (from `ouija-fix/letterMap.json`)
 - [ ] Calibration tool (`/calibrate.html`) — manual recalibration support
@@ -36,6 +37,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - **Magnifier**: the circular lens shows the board at 1.2× zoom with a defined gold rim. Soft reflections stay near the edge so the active character stays legible.
 - **Timing**: travel 1,100 ms and hold 700 ms per letter, scaled together to cap the spelling sequence at 14 seconds. Each letter joins the name banner after its hold.
 - **Name banner**: warm ivory IBM Plex Mono on a dark backing centered horizontally and vertically in the viewport. The heading and name share the font family, weight, color, and relative letter spacing. Size the backing for the full name first so it stays stable as letters appear. Keep the moving lens in front of it.
+- Spell the `ghostName` returned by the session API. For a classified crash, this is the primary error's canonical Codex identity.
 - WHILE the board is visible, THE SYSTEM SHALL use the same sideways green smoke as the upload screen along the foot of the board and keep the central lettering readable. Wisps move and fade with elapsed time. Amber candle flicker stays aligned with the painted flames.
 - WHEN the final character has been revealed, THE SYSTEM SHALL move the lens to GOODBYE, fit the planchette within the lower edge while keeping the lens on target, continue the atmosphere through the 1.5 s hold, then remove the canvas.
 - WHEN reduced motion is enabled, THE SYSTEM SHALL hold the smoke and candlelight still and place the lens directly on each calibrated target.
@@ -52,6 +54,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
   - **Text column** (flex 60%): header (ghost name + service name), scrollable output `div`, fixed input row at bottom.
   - **Ghost column** (flex 35%): ghost `<img>` fills ~75% of stage height, vertically centred.
 - Ghost `<img>` src is replaced with the data-URL from `await GhostFX.cutGhost()` before the terminal is shown.
+- Display the summoned ghost, its primary classification, and any secondary errors with their evidence lines before the analysis.
 - Ghost styles: `mix-blend-mode: screen`; no `filter`, no `box-shadow`, no background. No parent with `transform`, `opacity`, `filter`, or non-auto `z-index`.
 - The planchette never appears on this screen.
 
