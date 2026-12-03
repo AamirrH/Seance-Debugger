@@ -24,7 +24,7 @@ const NODE_BRACKET = /^\[([^\]]+)\]\s+\[([A-Z]+)\]\s+(?:\(([^)]+)\):\s+)?(.+)$/;
 // handled as JSON below
 
 // Python: 2024-01-15 10:23:01,123 - service - ERROR - message
-const PYTHON_LOG = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[,.\d]*)\s+-\s+([\w.]+)\s+-\s+(ERROR|WARN(?:ING)?|INFO|DEBUG|CRITICAL)\s+-\s+(.+)$/i;
+const PYTHON_LOG = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}[,.\d]*)\s+-\s+([\w.\-]+)\s+-\s+(ERROR|WARN(?:ING)?|INFO|DEBUG|CRITICAL)\s+-\s+(.+)$/i;
 
 // Python logging basic: ERROR:service:message
 const PYTHON_BASIC = /^(TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|CRITICAL):([^:]+):(.+)$/i;
