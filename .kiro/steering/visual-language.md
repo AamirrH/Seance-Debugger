@@ -6,7 +6,7 @@ inclusion: always
 
 - Candlelit Victorian occult meets 1980s CRT.
 - Three separate screens: Upload (`#screen-upload`), Ouija (`#screen-ouija`), CRT terminal (`#screen-terminal`). Exactly one visible at a time (`display:none` for others).
-- Each screen fills the viewport as a 16:9 stage letterboxed in black. No rounded cards, no outer glow.
+- Follow the viewport treatment specified for each screen. No rounded cards, no outer glow.
 - Use the images in `public/assets/` exactly as they are. Do not create replacement artwork.
   - `Candlelit Antique Ouija Board.png` — Ouija board background
   - `Ornate Antique Ouija Planchette.png` — moving planchette (black bg removed by GhostFX.cutPlanchette)
@@ -21,7 +21,7 @@ inclusion: always
 
 ## Screen 2 — Ouija
 - Ouija animation entirely owned by `public/ghost-fx.js` (`GhostFX.spell(container, ghostName)`).
-- `GhostFX` draws the board, atmosphere, planchette, and name on one fixed viewport canvas at z-index 50. Preserve the board's aspect ratio so its frame and candles stay visible.
+- `GhostFX` draws the board, atmosphere, planchette, and name on one fixed viewport canvas at z-index 50. Preserve the artwork's aspect ratio and crop evenly to fill the viewport edge to edge.
 - Letter positions come from `public/letterMap.json` (calibrated; never guessed).
 - Planchette black background removed by flood-fill from edges (dark interior wood preserved).
 - The gold-rimmed magnifier shows the board at 1.2×. Keep the lens center clear so the active character reads at a glance.

@@ -14,7 +14,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 
 ## Global rules
 - Exactly one screen is visible at a time. Inactive screens use `display: none`.
-- Each screen fills the viewport with one 16:9 stage, letterboxed in black. No rounded card, no outer glow.
+- Each screen uses the viewport treatment defined in its requirements. No rounded card, no outer glow.
 - No emoji anywhere in the UI or in ghost replies.
 - Fonts: Cinzel for headings, IBM Plex Mono for body and terminal text.
 - Use the existing images in `public/assets/`. Do not create replacement artwork.
@@ -28,7 +28,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 ## Screen 2: Ouija (`#screen-ouija`)
 - The HTML contains only the stage `div` and a **Skip** button (z-index ≥ 60).
 - All animation content (board, planchette, magnifier, name banner) is mounted and unmounted by `GhostFX.spell(ouijaStage, ghostName)`.
-- `GhostFX.spell` draws on a single fixed viewport canvas at z-index 50. The stage preserves the board's aspect ratio and letterboxes where needed so the full artwork stays in view.
+- `GhostFX.spell` draws on a single fixed viewport canvas at z-index 50. The artwork covers the viewport edge to edge, preserving its aspect ratio and cropping excess evenly.
 - **letterMap.json** holds calibrated `{x, y}` percentages for A–Z, 0–9, YES, NO, GOODBYE.
   - If the file is missing or the fetch fails, spell() rejects and the app should show a calibration error.
 - The planchette's solid black border is removed by an edge flood-fill (`cutPlanchette`); dark wood interior is preserved.
@@ -73,7 +73,8 @@ See `src/terminalCommands.ts` for the full command list (`help`, `autopsy`, `cau
 
 ## Acceptance criteria
 - Screenshots at 1920×1080 show no overlap between screens.
-- At 1920×1080 and 1366×768, spelling `PARCELGEIST` and `AISLE-9` puts each mapped character inside the magnifier. The name stays readable between the letter and number rows and the full board stays visible.
+- At 1920×1080 and 1366×768, spelling `PARCELGEIST` and `AISLE-9` puts each mapped character inside the magnifier. The name stays readable between the letter and number rows.
+- At 1920×900 and 1440×1080, the board artwork reaches all four edges of the viewport. The lens and planchette share the board's crop and keep their alignment.
 - The smoke drifts without visible bursts when wisps restart and continues through the GOODBYE hold. With reduced motion, the atmosphere stays static and the lens moves directly between characters.
 - The ghost and planchette have no rectangular black backgrounds.
 - Skip works at any point without leaving a stuck animation.

@@ -22,6 +22,7 @@ Visual language: candlelit Victorian occult meets 1980s CRT.
 An error returns to `INTAKE` with a message. `banish` returns from `TERMINAL` to `INTAKE`.
 
 ## O1. Stage and layout (P0)
+- The rebuilt Ouija screen uses the viewport sizing in the [Screen 2 requirements](../ui-rebuild/requirements.md#screen-2-ouija-screen-ouija).
 - The stage keeps the background image's ratio (target 16:9), scales to the window and letterboxes in black.
 - All positions are stored as percentages of the stage.
 - Desktop only.
