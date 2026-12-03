@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>FX test</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&display=swap" rel="stylesheet">
+<body style="margin:0;background:#000">
+<script src="ghost-fx.js"></script>
+<script>
+const name = new URLSearchParams(location.search).get('name') || 'PARCELGEIST';
+GhostFX.spell(document.body, name).then(async () => {
+  const img = new Image();
+  img.src = await GhostFX.cutGhost();
+  img.style.cssText = 'height:90vh;display:block;margin:auto';
+  document.body.style.background = '#04140d';
+  document.body.appendChild(img);
+});
+addEventListener('keydown', e => e.key === 'Escape' && GhostFX.skip());
+</script>

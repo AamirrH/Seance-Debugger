@@ -113,26 +113,26 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
 
   if (cmd.type === "banish") {
     deleteSession(session.sessionId);
-    res.json({ answer: "BANISHED. The ghost dissolves into the ether. Start a new séance.", citations: [], invalidCitations: [], banished: true });
+    res.json({ answer: "BANISHED. The ghost dissolves into the ether. Start a new seance.", citations: [], invalidCitations: [], banished: true });
     return;
   }
 
   if (cmd.type === "autopsy") {
     const { timeOfDeath, firstError, repeated, patterns } = session.autopsy;
     const lines: string[] = [
-      `🕯 TIME OF DEATH: ${timeOfDeath ?? "unknown"}`,
-      `💀 FIRST ERROR: ${firstError ? `[L${firstError.lineNo}] ${firstError.message}` : "none"}`,
+      `TIME OF DEATH: ${timeOfDeath ?? "unknown"}`,
+      `FIRST ERROR: ${firstError ? `[L${firstError.lineNo}] ${firstError.message}` : "none"}`,
     ];
     if (repeated.length > 0) {
-      lines.push(`\n🔁 REPEATED ERRORS:`);
+      lines.push(`\nREPEATED ERRORS:`);
       for (const r of repeated.slice(0, 5)) {
-        lines.push(`  ${r.count}× — ${r.message.slice(0, 80)} (L${r.firstLine}–L${r.lastLine})`);
+        lines.push(`  ${r.count}x -- ${r.message.slice(0, 80)} (L${r.firstLine}-L${r.lastLine})`);
       }
     }
     if (patterns.length > 0) {
-      lines.push(`\n🕵 DEATH PATTERNS:`);
+      lines.push(`\nDEATH PATTERNS:`);
       for (const p of patterns) {
-        lines.push(`  ${p.pattern} → lines ${p.lines.join(", ")}`);
+        lines.push(`  ${p.pattern} -- lines ${p.lines.join(", ")}`);
       }
     }
     const citations = [
@@ -176,20 +176,23 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
   }
 
   // Ghost question (F4)
+  // Detect the structured opening analysis question (pre-fetched during Ouija screen)
+  const isAnalysis = question.includes("Who I was") && question.includes("What killed me");
   try {
     const response = await askGhost(
       question,
       session.ghostName,
       session.serviceName,
       session.autopsy,
-      session.lines
+      session.lines,
+      isAnalysis
     );
     res.json(response);
   } catch {
     // LLM failed — return deterministic autopsy with retry hint
     const { rootCause, firstError, patterns } = session.autopsy;
     const answer = [
-      `⚠ The ghost is unreachable right now. Here is what I know deterministically:`,
+      `The ghost is unreachable right now. Here is what I know deterministically:`,
       `Root cause: ${rootCause ?? "unknown"}`,
       firstError ? `First error at L${firstError.lineNo}: ${firstError.message}` : "",
       patterns.length > 0 ? `Patterns: ${patterns.map((p) => p.pattern).join(", ")}` : "",

@@ -106,14 +106,16 @@ export async function askGhost(
   ghostName: string,
   serviceName: string,
   autopsy: Autopsy,
-  allLines: ParsedLine[]
+  allLines: ParsedLine[],
+  isAnalysis = false
 ): Promise<AskResponse> {
   const contextLines = selectContextLines(allLines);
   const systemPrompt = buildSystemPrompt(ghostName, serviceName, autopsy, contextLines);
 
   const answer = await callLLM(question, {
     systemPrompt,
-    maxTokens: 512,
+    // Opening analysis needs room for 6 sections; follow-up questions stay concise
+    maxTokens: isAnalysis ? 2048 : 512,
     temperature: 0.8,
   });
 

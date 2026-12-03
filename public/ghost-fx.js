@@ -1,414 +1,299 @@
 /**
  * ghost-fx.js
  *
- * GhostFX.spell(container, ghostName)
- *   Mounts the full Ouija animation (board + planchette + magnifier + banner)
- *   into `container`, reads letterMap.json, and returns a Promise that resolves
- *   when the animation finishes (or is skipped).
+ * Everything is drawn on one <canvas> so the magnifier cannot drift from the
+ * planchette. Asset paths are relative to the server root (/assets/…).
  *
- * GhostFX.skip()
- *   Cuts the current spell short.
- *
- * GhostFX.cutGhost()
- *   Loads the ghost PNG, removes near-black pixels via canvas, and returns a
- *   data-URL with a transparent background. Cached after first call.
- *
- * GhostFX.cutPlanchette()
- *   Same treatment for the planchette PNG.
+ * Public API  (window.GhostFX):
+ *   spell(container, ghostName) → Promise<void>
+ *     Mounts the Ouija animation inside `container`, resolves when done/skipped.
+ *   skip()
+ *     Short-circuits the current spell immediately.
+ *   cutGhost(src?) → Promise<string>
+ *     Returns a data-URL of the ghost PNG with the black background removed.
+ *     Result is cached after the first call.
  */
-
-const GhostFX = (() => {
+(() => {
   "use strict";
 
-  // ── paths ──────────────────────────────────────────────────────────────────
+  // ── Planchette tuning (fractions of their reference dimension) ─────────────
+  // SIZE   : planchette width as a fraction of board canvas width
+  // LENS_X : lens-centre x as a fraction of planchette image width
+  // LENS_Y : lens-centre y as a fraction of planchette image height
+  // LENS_R : lens radius  as a fraction of planchette image width
+  // ZOOM   : how much the magnifier enlarges the board (1 = 1:1, 1.8 = spec value)
+  const SIZE   = 0.24;
+  const LENS_X = 0.493;
+  const LENS_Y = 0.47;
+  const LENS_R = 0.165;
+  const ZOOM   = 1.8;
+
+  // Asset paths served from the Express static root
   const BOARD_SRC      = "/assets/Candlelit Antique Ouija Board.png";
   const PLANCHETTE_SRC = "/assets/Ornate Antique Ouija Planchette.png";
   const GHOST_SRC      = "/assets/Lunging Neon Ectoplasm Ghost.png";
   const LETTER_MAP_URL = "/letterMap.json";
 
-  // ── cache ──────────────────────────────────────────────────────────────────
-  let _ghostDataURL      = null;
-  let _planchetteDataURL = null;
-  let _letterMap         = null;
-  let _skipFlag          = false;
+  let skipped       = false;
+  let ghostDataURL  = null;   // cached after first cutGhost() call
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // CANVAS BACKGROUND REMOVAL
-  // ══════════════════════════════════════════════════════════════════════════
+  // ── Helpers ────────────────────────────────────────────────────────────────
 
-  /**
-   * Load an image and erase every pixel whose luminance is below `threshold`
-   * (0–255). Returns a data-URL of the processed PNG.
-   */
-  async function removeBlackBackground(src, threshold = 40) {
-    const img = await loadImage(src);
+  const load = src => new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload  = () => ok(img);
+    img.onerror = () => fail(new Error("Cannot load " + src));
+    img.src = src;
+  });
 
-    const canvas = document.createElement("canvas");
-    canvas.width  = img.naturalWidth;
-    canvas.height = img.naturalHeight;
+  function pixels(img) {
+    const c = document.createElement("canvas");
+    c.width  = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g  = c.getContext("2d");
+    g.drawImage(img, 0, 0);
+    return { c, g, d: g.getImageData(0, 0, c.width, c.height) };
+  }
 
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
+  // ── Planchette cutout ──────────────────────────────────────────────────────
+  // Flood-fill from every edge pixel, erasing only the dark border connected to
+  // the edge. Dark wood in the interior of the shape survives.
 
-    const id   = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const data = id.data;
+  function cutPlanchette(img, limit = 34) {
+    const { c, g, d } = pixels(img);
+    const w = c.width, h = c.height, p = d.data;
+    const seen  = new Uint8Array(w * h);
+    const stack = [];
 
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      // perceived luminance
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum < threshold) {
-        data[i + 3] = 0; // fully transparent
-      } else if (lum < threshold * 2.5) {
-        // soft fade-out in the near-black fringe
-        data[i + 3] = Math.round(255 * ((lum - threshold) / (threshold * 1.5)));
+    const push = i => {
+      if (seen[i]) return;
+      seen[i] = 1;
+      const k = i * 4;
+      if (p[k + 3] < 10 || Math.max(p[k], p[k + 1], p[k + 2]) < limit) {
+        p[k + 3] = 0;
+        stack.push(i);
+      }
+    };
+
+    // Seed all four border rows
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+
+    while (stack.length) {
+      const i = stack.pop(), x = i % w;
+      if (x > 0)           push(i - 1);
+      if (x < w - 1)       push(i + 1);
+      if (i >= w)          push(i - w);
+      if (i < w * (h - 1)) push(i + w);
+    }
+
+    g.putImageData(d, 0, 0);
+    return c;
+  }
+
+  // ── Ghost cutout ───────────────────────────────────────────────────────────
+  // Brightness → opacity with an edge feather so no rectangle remains.
+
+  async function cutGhost(src, floor) {
+    if (ghostDataURL) return ghostDataURL;
+    src   = src   || GHOST_SRC;
+    floor = floor !== undefined ? floor : 28;
+
+    const { c, g, d } = pixels(await load(src));
+    const w = c.width, h = c.height, p = d.data;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const k    = (y * w + x) * 4;
+        const max  = Math.max(p[k], p[k + 1], p[k + 2]);
+        const edge = Math.min(
+          1,
+          Math.min(x, w - 1 - x) / (w * 0.08),
+          Math.min(y, h - 1 - y) / (h * 0.08)
+        );
+        const a = Math.max(0, Math.min(1, (max - floor) / 110));
+        p[k + 3] = Math.min(p[k + 3], Math.round(255 * a * edge));
       }
     }
 
-    ctx.putImageData(id, 0, 0);
-    return canvas.toDataURL("image/png");
+    g.putImageData(d, 0, 0);
+    ghostDataURL = c.toDataURL("image/png");
+    return ghostDataURL;
   }
 
-  async function cutGhost() {
-    if (!_ghostDataURL) _ghostDataURL = await removeBlackBackground(GHOST_SRC, 35);
-    return _ghostDataURL;
-  }
+  // ── Skip ───────────────────────────────────────────────────────────────────
 
-  async function cutPlanchette() {
-    if (!_planchetteDataURL) _planchetteDataURL = await removeBlackBackground(PLANCHETTE_SRC, 30);
-    return _planchetteDataURL;
-  }
+  function skip() { skipped = true; }
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // LETTER MAP
-  // ══════════════════════════════════════════════════════════════════════════
+  // ── Main spell animation ───────────────────────────────────────────────────
 
-  async function loadLetterMap() {
-    if (_letterMap) return _letterMap;
-    const res = await fetch(LETTER_MAP_URL);
-    if (!res.ok) throw new Error("letterMap.json not found — run calibration first.");
-    _letterMap = await res.json();
-    return _letterMap;
-  }
+  async function spell(container, name) {
+    skipped = false;
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // SPELL — main Ouija animation
-  // ══════════════════════════════════════════════════════════════════════════
-
-  function skip() { _skipFlag = true; }
-
-  /**
-   * @param {HTMLElement} container   element to mount the animation into
-   * @param {string}      ghostName   e.g. "PARCELGEIST"
-   * @returns {Promise<void>}         resolves when animation ends or is skipped
-   */
-  async function spell(container, ghostName) {
-    _skipFlag = false;
-
-    // Load assets in parallel
-    const [letterMap, planchetteDataURL] = await Promise.all([
-      loadLetterMap(),
-      cutPlanchette(),
+    // Load board image, raw planchette, and letter map in parallel
+    const [board, raw, map] = await Promise.all([
+      load(BOARD_SRC),
+      load(PLANCHETTE_SRC),
+      fetch(LETTER_MAP_URL).then(r => r.json()),
     ]);
 
-    // ── Build DOM ────────────────────────────────────────────────────────────
-    const root = document.createElement("div");
-    root.style.cssText = `
-      position: absolute; inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-    `;
+    // Cut the planchette border
+    const planchette = cutPlanchette(raw);
 
-    // Board
-    const board = document.createElement("img");
-    board.src = BOARD_SRC;
-    board.style.cssText = `
-      position: absolute; inset: 0;
-      width: 100%; height: 100%;
-      object-fit: contain;
-      display: block;
-    `;
-    root.appendChild(board);
+    // Canvas fills the viewport and covers the container
+    const W = board.naturalWidth, H = board.naturalHeight;
+    const cv = document.createElement("canvas");
+    cv.width  = W;
+    cv.height = H;
+    cv.style.cssText = [
+      "position:fixed", "inset:0", "width:100vw", "height:100vh",
+      "object-fit:cover", "z-index:50", "background:#000",
+    ].join(";");
+    container.appendChild(cv);
 
-    // Name banner
-    const banner = document.createElement("div");
-    banner.style.cssText = `
-      position: absolute;
-      top: 4%; left: 50%;
-      transform: translateX(-50%);
-      font-family: 'Cinzel', serif;
-      font-size: clamp(1.4rem, 3.5vw, 2.4rem);
-      font-weight: 700;
-      color: #d4af37;
-      letter-spacing: 0.25em;
-      text-shadow: 0 0 10px rgba(212,175,55,0.9), 0 0 30px rgba(212,175,55,0.5), 0 2px 4px rgba(0,0,0,0.9);
-      white-space: nowrap;
-      pointer-events: none;
-    `;
-    root.appendChild(banner);
+    const g  = cv.getContext("2d");
+    const pw = W * SIZE;
+    const ph = pw * planchette.height / planchette.width;
+    const r  = pw * LENS_R;
 
-    // Planchette (positioned via left/top %)
-    const planchetteEl = document.createElement("img");
-    planchetteEl.src = planchetteDataURL;
-    planchetteEl.style.cssText = `
-      position: absolute;
-      width: 11%;
-      height: auto;
-      transform: translate(-50%, -60%);
-      pointer-events: none;
-      filter: drop-shadow(0 8px 24px rgba(0,0,0,0.85));
-      will-change: left, top;
-    `;
-    root.appendChild(planchetteEl);
+    // Convert letter-map % to canvas pixels
+    const at = ch => ({ x: map[ch].x / 100 * W, y: map[ch].y / 100 * H });
 
-    // Magnifier — absolute child positioned relative to root (not planchette)
-    const mag = document.createElement("div");
-    mag.style.cssText = `
-      position: absolute;
-      border-radius: 50%;
-      border: 3px solid #d4af37;
-      box-shadow: 0 0 0 1px rgba(212,175,55,0.3), 0 0 18px rgba(212,175,55,0.7);
-      overflow: hidden;
-      pointer-events: none;
-      background-image: url('${BOARD_SRC}');
-      background-repeat: no-repeat;
-      will-change: left, top, background-position;
-    `;
-    // Glass glint
-    const glint = document.createElement("div");
-    glint.style.cssText = `
-      position: absolute; top: 10%; left: 18%; width: 32%; height: 32%;
-      background: radial-gradient(circle, rgba(255,255,255,0.45) 0%, transparent 70%);
-      border-radius: 50%; pointer-events: none; z-index: 2;
-    `;
-    // Amber tint
-    const tint = document.createElement("div");
-    tint.style.cssText = `
-      position: absolute; inset: 0;
-      background: rgba(180,130,40,0.07);
-      border-radius: 50%; pointer-events: none; z-index: 1;
-    `;
-    mag.appendChild(tint);
-    mag.appendChild(glint);
-    root.appendChild(mag);
+    let pos    = { x: W * 0.5, y: H * 0.55 };
+    let shown  = "";
 
-    container.appendChild(root);
+    // ── Draw one frame ─────────────────────────────────────────────────────
+    function draw(tilt = 0, lift = 0) {
+      // Board background
+      g.drawImage(board, 0, 0, W, H);
 
-    // ── Size magnifier once board has loaded ─────────────────────────────────
-    await waitForImage(board);
+      // Planchette (with drop shadow and tilt)
+      const s = 1 + lift * 0.08;
+      g.save();
+      g.translate(pos.x, pos.y);
+      g.rotate(tilt);
+      g.scale(s, s);
+      g.shadowColor   = "rgba(0,0,0,.75)";
+      g.shadowBlur    = 30;
+      g.shadowOffsetY = 14 + lift * 30;
+      g.drawImage(planchette, -pw * LENS_X, -ph * LENS_Y, pw, ph);
+      g.restore();
 
-    function getStageRect() {
-      return container.getBoundingClientRect();
+      // Magnifier — source region is exactly LENS_R*pw/ZOOM half-extent around pos
+      const R   = r * s;
+      const src = R / ZOOM;
+      g.save();
+      g.beginPath();
+      g.arc(pos.x, pos.y, R, 0, Math.PI * 2);
+      g.clip();
+      // Draw the board section magnified
+      g.drawImage(
+        board,
+        pos.x - src, pos.y - src, src * 2, src * 2,
+        pos.x - R,   pos.y - R,   R   * 2, R   * 2
+      );
+      // Glass shine overlay
+      const shine = g.createRadialGradient(
+        pos.x - R * 0.4, pos.y - R * 0.45, 0,
+        pos.x,           pos.y,             R
+      );
+      shine.addColorStop(0,   "rgba(255,255,255,.28)");
+      shine.addColorStop(0.3, "rgba(255,255,255,0)");
+      shine.addColorStop(1,   "rgba(0,0,0,.45)");
+      g.fillStyle = shine;
+      g.fillRect(pos.x - R, pos.y - R, R * 2, R * 2);
+      g.restore();
+
+      // Gold rim
+      g.strokeStyle = "#c9a24a";
+      g.lineWidth   = W * 0.003;
+      g.beginPath();
+      g.arc(pos.x, pos.y, R, 0, Math.PI * 2);
+      g.stroke();
+
+      // Name banner — rendered below the numbers band so it never overlaps letters
+      g.save();
+      g.font      = `${W * 0.038}px Cinzel, serif`;
+      g.textAlign = "center";
+      g.fillStyle = "#ffd77a";
+      g.shadowColor = "#000";
+      g.shadowBlur  = 18;
+      g.fillText(shown.split("").join(" "), W / 2, H * 0.58);
+      g.restore();
     }
 
-    function sizeMag() {
-      const sr  = getStageRect();
-      const px  = Math.round(sr.width * 0.068);
-      mag.style.width  = px + "px";
-      mag.style.height = px + "px";
-    }
-    sizeMag();
+    // ── rAF helper ─────────────────────────────────────────────────────────
+    const animate = (ms, step) => new Promise(done => {
+      const t0 = performance.now();
+      (function frame(now) {
+        const t = skipped
+          ? 1
+          : Math.max(0, Math.min(1, (now - t0) / ms));
+        step(t);
+        if (t < 1) requestAnimationFrame(frame); else done();
+      })(t0);
+    });
 
-    // ── Position helpers ─────────────────────────────────────────────────────
-    // letterMap coords are % of the board image area.
-    // The board image uses object-fit: contain inside the stage — it may be
-    // letterboxed. We compute the actual rendered rect of the board image.
-
-    function getBoardRenderedRect() {
-      const sr    = getStageRect();
-      const sw    = sr.width;
-      const sh    = sr.height;
-      // Board natural size ≈ 16:9; stage is also set to 16:9 by CSS,
-      // so the board fills the stage exactly. Fallback: compute from naturalWidth.
-      const bNatW = board.naturalWidth  || sw;
-      const bNatH = board.naturalHeight || sh;
-      const bAR   = bNatW / bNatH;
-      const sAR   = sw / sh;
-
-      let bw, bh, bx, by;
-      if (sAR >= bAR) {
-        // stage wider: letterbox on sides
-        bh = sh; bw = sh * bAR;
-        bx = (sw - bw) / 2; by = 0;
-      } else {
-        // stage taller: letterbox on top/bottom
-        bw = sw; bh = sw / bAR;
-        bx = 0; by = (sh - bh) / 2;
-      }
-      return { bx, by, bw, bh };
-    }
-
-    function letterPxPos(xPct, yPct) {
-      const { bx, by, bw, bh } = getBoardRenderedRect();
-      return {
-        px: bx + (xPct / 100) * bw,
-        py: by + (yPct / 100) * bh,
+    // ── Travel to a letter position ────────────────────────────────────────
+    async function travel(to, ms) {
+      const from = { ...pos };
+      const same = Math.hypot(to.x - from.x, to.y - from.y) < 5;
+      // Mid-point arcs slightly downward for a curved path
+      const mid  = {
+        x: (from.x + to.x) / 2,
+        y: (from.y + to.y) / 2 + H * 0.06,
       };
-    }
-
-    // Set planchette position (% of stage)
-    function movePlanchette(xPct, yPct, instant) {
-      if (instant) {
-        planchetteEl.style.transition = "none";
-      } else {
-        planchetteEl.style.transition =
-          "left 0.6s cubic-bezier(0.45,0.05,0.55,0.95), top 0.6s cubic-bezier(0.45,0.05,0.55,0.95)";
-      }
-      const { bx, by, bw, bh } = getBoardRenderedRect();
-      const sr = getStageRect();
-      // Convert board-% to stage-%
-      const stagePctX = ((bx + (xPct / 100) * bw) / sr.width)  * 100;
-      const stagePctY = ((by + (yPct / 100) * bh) / sr.height) * 100;
-      planchetteEl.style.left = stagePctX + "%";
-      planchetteEl.style.top  = stagePctY + "%";
-    }
-
-    // Update magnifier background-position every rAF frame
-    let rafId = null;
-    function startMagLoop() {
-      function frame() {
-        const sr     = getStageRect();
-        const magRect = mag.getBoundingClientRect();
-        const magW   = magRect.width;
-        const magH   = magRect.height;
-
-        // Current planchette position (stage-relative px, lens = 60% down)
-        const pRect  = planchetteEl.getBoundingClientRect();
-        const lensX  = pRect.left - sr.left + pRect.width  * 0.50;
-        const lensY  = pRect.top  - sr.top  + pRect.height * 0.60;
-
-        // Position the mag element centred on the lens
-        mag.style.left = (lensX - magW / 2) + "px";
-        mag.style.top  = (lensY - magH / 2) + "px";
-
-        // Board bg: zoom 1.8×, position so that (lensX,lensY) is centre of circle
-        const zoom = 1.8;
-        const bgW  = sr.width  * zoom;
-        const bgH  = sr.height * zoom;
-        const bpX  = -(lensX * zoom - magW / 2);
-        const bpY  = -(lensY * zoom - magH / 2);
-
-        mag.style.backgroundSize     = bgW + "px " + bgH + "px";
-        mag.style.backgroundPosition = bpX + "px " + bpY + "px";
-
-        rafId = requestAnimationFrame(frame);
-      }
-      rafId = requestAnimationFrame(frame);
-    }
-    function stopMagLoop() {
-      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
-    }
-
-    // ── Build letter spans in banner ─────────────────────────────────────────
-    const name    = ghostName.toUpperCase().replace(/[^A-Z0-9 \-]/g, "");
-    const letters = [...name]; // individual chars
-
-    for (const ch of letters) {
-      const span = document.createElement("span");
-      span.textContent        = ch === " " ? "\u00a0" : ch;
-      span.dataset.ch         = ch;
-      span.style.cssText      = `
-        display: inline-block;
-        opacity: 0;
-        transform: translateY(6px) scale(0.8);
-        transition: opacity 0.25s ease, transform 0.25s ease;
-      `;
-      banner.appendChild(span);
-    }
-
-    // ── Timing ───────────────────────────────────────────────────────────────
-    const sequence  = [...letters, "GOODBYE"];
-    const travelMs  = 600;
-    const holdMs    = 500;
-    const perLetter = travelMs + holdMs;
-    const totalMs   = perLetter * sequence.length;
-    const sc        = totalMs > 10000 ? 10000 / totalMs : 1;
-    const travel    = Math.round(travelMs * sc);
-    const hold      = Math.round(holdMs   * sc);
-
-    // Start planchette at board centre
-    movePlanchette(50, 50, true);
-    startMagLoop();
-
-    // ── Animate each letter ──────────────────────────────────────────────────
-    for (let i = 0; i < sequence.length; i++) {
-      if (_skipFlag) break;
-
-      const ch  = sequence[i];
-      const pos = letterMap[ch];
-
-      if (pos) {
-        movePlanchette(pos.x, pos.y, false);
-        await sleep(travel);
-      }
-
-      await sleep(hold);
-      if (_skipFlag) break;
-
-      if (ch !== "GOODBYE") {
-        // Reveal this letter in the banner
-        const spans = banner.querySelectorAll(`span`);
-        // Find first unrevealed span matching this char
-        let idx = 0;
-        for (let k = 0; k < i; k++) {
-          if (sequence[k] !== "GOODBYE") idx++;
-        }
-        const span = spans[idx];
-        if (span) {
-          span.style.opacity   = "1";
-          span.style.transform = "translateY(0) scale(1)";
-        }
-      } else {
-        // Hold on GOODBYE briefly
-        await sleep(1500);
-      }
-    }
-
-    stopMagLoop();
-
-    if (_skipFlag) {
-      // Instant-reveal all
-      banner.querySelectorAll("span").forEach(s => {
-        s.style.opacity   = "1";
-        s.style.transform = "translateY(0) scale(1)";
-        s.style.transition = "none";
+      await animate(ms, t => {
+        // Cubic ease-in-out
+        const e = t < 0.5
+          ? 4 * t * t * t
+          : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const u = 1 - e;
+        pos = {
+          x: u * u * from.x + 2 * u * e * mid.x + e * e * to.x,
+          y: u * u * from.y + 2 * u * e * mid.y + e * e * to.y,
+        };
+        const lean = Math.max(-1, Math.min(1, (to.x - from.x) / (W * 0.4)));
+        draw(
+          lean * 0.14 * Math.sin(Math.PI * t),
+          same ? Math.sin(Math.PI * t) : 0
+        );
       });
-      await sleep(300);
     }
 
-    // Clean up mounted DOM
-    root.remove();
+    // ── Wait for font so the banner doesn't swap mid-animation ────────────
+    await document.fonts.load("40px Cinzel").catch(() => {});
+
+    // ── Per-letter loop ────────────────────────────────────────────────────
+    const chars = name.toUpperCase().split("");
+    // Scale timing so the full name finishes within ~9 s
+    const k = Math.min(1, 9000 / (chars.length * 1100));
+
+    for (const ch of chars) {
+      if (skipped) break;
+      if (map[ch]) {
+        await travel(at(ch), 600 * k);
+        // Hold with idle wobble
+        await animate(500 * k, t => draw(Math.sin(t * Math.PI * 2) * 0.015));
+      } else {
+        // Space, hyphen, or unmapped character: pause without moving
+        await animate(300 * k, () => draw());
+      }
+      shown += ch;
+      draw();
+    }
+
+    // Show the full name and travel to GOODBYE
+    shown = chars.join("");
+    if (!skipped) await travel(at("GOODBYE"), 700);
+    draw();
+    // Hold on GOODBYE so the user can read the full name
+    await animate(1500, () => {});
+
+    cv.remove();
   }
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // HELPERS
-  // ══════════════════════════════════════════════════════════════════════════
+  // ── Expose public API ──────────────────────────────────────────────────────
 
-  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-  function loadImage(src) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload  = () => resolve(img);
-      img.onerror = () => reject(new Error("Failed to load " + src));
-      img.src = src;
-    });
-  }
-
-  function waitForImage(imgEl) {
-    if (imgEl.complete && imgEl.naturalWidth) return Promise.resolve();
-    return new Promise(resolve => {
-      imgEl.addEventListener("load", resolve, { once: true });
-      imgEl.addEventListener("error", resolve, { once: true });
-    });
-  }
-
-  // ══════════════════════════════════════════════════════════════════════════
-  // PUBLIC API
-  // ══════════════════════════════════════════════════════════════════════════
-
-  return { spell, skip, cutGhost, cutPlanchette };
+  window.GhostFX = { spell, skip, cutGhost };
 })();
