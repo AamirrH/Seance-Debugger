@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ouija Board Calibration</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a0f;
+      color: #00ffe0;
+      font-family: monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+      min-height: 100vh;
+    }
+    h1 {
+      margin-bottom: 1rem;
+      font-size: 1.5rem;
+      color: #ffb347;
+    }
+    .instructions {
+      background: rgba(0,255,224,0.05);
+      border: 1px solid #00ffe0;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      max-width: 800px;
+      line-height: 1.6;
+      font-size: 0.9rem;
+    }
+    .stage {
+      position: relative;
+      width: 90vw;
+      max-width: 1200px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 2px solid #333;
+    }
+    .board-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      cursor: crosshair;
+    }
+    .marker {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      background: rgba(255,0,0,0.6);
+      border: 2px solid #fff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #fff;
+      font-weight: bold;
+    }
+    .output {
+      margin-top: 1rem;
+      max-width: 1200px;
+      width: 90vw;
+    }
+    textarea {
+      width: 100%;
+      height: 300px;
+      background: #0e0e18;
+      border: 1px solid #00ffe0;
+      color: #00ffe0;
+      font-family: monospace;
+      font-size: 0.75rem;
+      padding: 0.5rem;
+      resize: vertical;
+    }
+    .controls {
+      margin-top: 0.5rem;
+      display: flex;
+      gap: 0.5rem;
+    }
+    button {
+      padding: 0.5rem 1rem;
+      background: #00ffe0;
+      color: #000;
+      border: none;
+      cursor: pointer;
+      font-family: monospace;
+      font-weight: bold;
+    }
+    button:hover { opacity: 0.8; }
+    .undo { background: #ffb347; }
+  </style>
+</head>
+<body>
+  <h1>Ouija Board Calibration</h1>
+  
+  <div class="instructions">
+    <strong>Instructions:</strong><br/>
+    Click on each letter/number in this order: <strong>A B C D E F G H I J K L M N O P Q R S T U V W X Y Z 0 1 2 3 4 5 6 7 8 9 YES NO GOODBYE</strong><br/>
+    Click the center of each character. When done, copy the JSON and save it as <code>public/letterMap.json</code>.
+  </div>
+
+  <div class="stage" id="stage">
+    <img src="/assets/Candlelit Antique Ouija Board.png" alt="Board" class="board-img" id="board" />
+  </div>
+
+  <div class="output">
+    <div class="controls">
+      <button id="undo" class="undo">Undo Last</button>
+      <button id="copy">Copy JSON</button>
+      <button id="clear">Clear All</button>
+    </div>
+    <textarea id="output" readonly></textarea>
+  </div>
+
+  <script>
+    const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789YESNOGOODBYE".split("");
+    const SPECIAL = ["YES", "NO", "GOODBYE"];
+    
+    let clicks = [];
+    let currentIdx = 0;
+
+    const stage = document.getElementById("stage");
+    const board = document.getElementById("board");
+    const output = document.getElementById("output");
+    const undoBtn = document.getElementById("undo");
+    const copyBtn = document.getElementById("copy");
+    const clearBtn = document.getElementById("clear");
+
+    board.addEventListener("click", (e) => {
+      if (currentIdx >= CHARS.length) return;
+
+      const rect = stage.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+
+      const char = CHARS[currentIdx];
+      clicks.push({ char, x, y });
+      currentIdx++;
+
+      addMarker(char, x, y);
+      updateOutput();
+    });
+
+    function addMarker(char, x, y) {
+      const marker = document.createElement("div");
+      marker.className = "marker";
+      marker.textContent = char.length > 1 ? char.slice(0, 2) : char;
+      marker.style.left = x + "%";
+      marker.style.top = y + "%";
+      stage.appendChild(marker);
+    }
+
+    function updateOutput() {
+      const map = {};
+      for (const c of clicks) {
+        map[c.char] = { x: parseFloat(c.x.toFixed(2)), y: parseFloat(c.y.toFixed(2)) };
+      }
+      output.value = JSON.stringify(map, null, 2);
+    }
+
+    undoBtn.addEventListener("click", () => {
+      if (clicks.length === 0) return;
+      clicks.pop();
+      currentIdx--;
+      const markers = stage.querySelectorAll(".marker");
+      if (markers.length > 0) markers[markers.length - 1].remove();
+      updateOutput();
+    });
+
+    copyBtn.addEventListener("click", () => {
+      output.select();
+      document.execCommand("copy");
+      alert("JSON copied to clipboard!");
+    });
+
+    clearBtn.addEventListener("click", () => {
+      clicks = [];
+      currentIdx = 0;
+      stage.querySelectorAll(".marker").forEach(m => m.remove());
+      output.value = "";
+    });
+  </script>
+</body>
+</html>

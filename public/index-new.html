@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terminal Ghost Debugger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style-new.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       SCREEN 1: UPLOAD
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="screen-upload" class="screen">
+    <div class="stage">
+      <div class="upload-content">
+        <h1 class="upload-title">Terminal Ghost Debugger</h1>
+        <p class="upload-subtitle">Summon the spirit of your crashed service</p>
+
+        <div class="drop-zone" id="drop-zone">
+          <div class="drop-icon">💀</div>
+          <p class="drop-label">Bury a crash</p>
+          <p class="drop-hint">Drop a log file here or click to upload</p>
+          <input type="file" id="file-input" accept=".log,.txt,.json,.out,.err" hidden />
+        </div>
+
+        <div class="paste-section">
+          <label for="paste-text" class="paste-label">Or paste your stack trace:</label>
+          <textarea id="paste-text" class="paste-area" rows="8" placeholder="Paste error logs, stack traces, or thread dumps here..."></textarea>
+        </div>
+
+        <button id="summon-btn" class="btn-summon">Summon</button>
+
+        <div class="samples-row">
+          <span class="samples-label">Try a sample:</span>
+          <div id="sample-links" class="sample-links"></div>
+        </div>
+
+        <div id="upload-error" class="error-message" hidden></div>
+        <div id="upload-loading" class="loading-message" hidden>Summoning the ghost...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       SCREEN 2: OUIJA
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="screen-ouija" class="screen" style="display: none;">
+    <div class="stage" id="ouija-stage">
+      <!-- Board fills the stage -->
+      <img src="/assets/Candlelit Antique Ouija Board.png"
+           alt="Ouija Board" class="ouija-board" id="ouija-board" />
+
+      <!-- Gold highlight ring that sits over the current letter on the board -->
+      <div class="letter-highlight" id="letter-highlight"></div>
+
+      <!-- Planchette: JS sets left/top in % -->
+      <div class="planchette-wrap" id="planchette-wrap">
+        <img src="/assets/Ornate Antique Ouija Planchette.png"
+             alt="Planchette" class="planchette-img" id="planchette-img" />
+        <!-- Magnifier sits inside planchette-wrap, centred on its lens hole -->
+        <div class="magnifier" id="magnifier"></div>
+      </div>
+
+      <!-- Ghost name builds up here letter by letter -->
+      <div class="name-banner" id="name-banner"></div>
+
+      <button class="skip-btn" id="skip-btn">Skip</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       SCREEN 3: CRT TERMINAL
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="screen-terminal" class="screen" style="display: none;">
+    <div class="stage">
+      <img src="/assets/Haunted Brass CRT with Teal Mist.png" alt="Terminal" class="terminal-bg" />
+      
+      <div class="terminal-layout">
+        <div class="text-column">
+          <div class="terminal-header">
+            <span class="ghost-name-display" id="ghost-name-display"></span>
+            <span class="service-name-display" id="service-name-display"></span>
+          </div>
+          
+          <div class="terminal-output" id="terminal-output"></div>
+          
+          <div class="terminal-input-row">
+            <span class="prompt">></span>
+            <input type="text" id="terminal-input" class="terminal-input" placeholder="Ask the ghost..." autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+
+        <div class="ghost-column">
+          <img src="/assets/Lunging Neon Ectoplasm Ghost.png" alt="Ghost" class="ghost-img" id="ghost-img" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       TRANSITION OVERLAY
+       ══════════════════════════════════════════════════════════════════════ -->
+  <div id="transition-overlay" class="transition-overlay" hidden></div>
+
+  <script src="/app-new.js"></script>
+</body>
+</html>
