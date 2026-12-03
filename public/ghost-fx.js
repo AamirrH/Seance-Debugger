@@ -2,7 +2,7 @@
  * ghost-fx.js
  *
  * Everything is drawn on one <canvas> so the magnifier cannot drift.
- * Now includes live atmosphere: green smoke particles + candle flicker.
+ * Includes drifting green smoke and candlelight around the board.
  *
  * Public API  (window.GhostFX):
  *   spell(container, ghostName) → Promise<void>
@@ -112,161 +112,106 @@
     return ghostDataURL;
   }
 
-  // ══════════════════════════════════════════════════════════════════════════
-  // ATMOSPHERE — smoke particles + candle flicker
-  // All values are fractions of canvas W / H so they scale with resolution.
-  // ══════════════════════════════════════════════════════════════════════════
-
-  // Candle positions on the board image (fraction of W, H)
-  // Top-left candle ≈ (0.045, 0.18), top-right ≈ (0.955, 0.18)
-  // The flame tip is a little above that
+  // Atmosphere uses cached soft textures and elapsed time in seconds.
   const CANDLES = [
-    { bx: 0.045, by: 0.18 },   // top-left
-    { bx: 0.955, by: 0.18 },   // top-right
+    { x: 0.012, y: 0.027, phase: 0.4, speed: 3.1 },
+    { x: 0.987, y: 0.052, phase: 2.2, speed: 4.3 },
   ];
 
-  // Smoke emitter positions (bottom-left and bottom-right corner mist)
-  const SMOKE_EMITTERS = [
-    { bx: 0.04,  by: 0.92 },   // bottom-left corner
-    { bx: 0.14,  by: 0.98 },
-    { bx: 0.08,  by: 0.86 },
-    { bx: 0.96,  by: 0.92 },   // bottom-right corner
-    { bx: 0.86,  by: 0.98 },
-    { bx: 0.92,  by: 0.86 },
-  ];
+  function createSmokeTexture() {
+    const texture = document.createElement("canvas");
+    texture.width = 256;
+    texture.height = 128;
+    const ctx = texture.getContext("2d");
 
-  // ── Particle pool ─────────────────────────────────────────────────────────
-  class Particle {
-    constructor(W, H, emitter) {
-      this.reset(W, H, emitter);
-    }
-    reset(W, H, emitter) {
-      this.x  = emitter.bx * W + (Math.random() - 0.5) * W * 0.04;
-      this.y  = emitter.by * H + (Math.random() - 0.5) * H * 0.02;
-      // Drift upward and slightly inward
-      const inward = emitter.bx < 0.5 ? 1 : -1;
-      this.vx = (inward * Math.random() * 0.3 + (Math.random() - 0.5) * 0.2) * W * 0.0012;
-      this.vy = -(0.4 + Math.random() * 0.6) * H * 0.0015;
-      this.life   = 0;
-      this.maxLife = 180 + Math.random() * 160;  // frames
-      // Size grows then shrinks
-      this.baseR  = (0.018 + Math.random() * 0.028) * W;
-      this.alpha  = 0;
-      this.wobble = Math.random() * Math.PI * 2;
-      this.wobbleSpeed = 0.015 + Math.random() * 0.02;
-      // Green-teal smoke palette
-      const hue = 140 + Math.random() * 40;  // 140-180 = green-teal
-      const sat = 60  + Math.random() * 30;
-      const lit = 20  + Math.random() * 20;
-      this.color = `hsl(${hue},${sat}%,${lit}%)`;
-    }
-    update(W, H, emitter) {
-      this.life++;
-      this.wobble += this.wobbleSpeed;
-      this.vx += Math.sin(this.wobble) * W * 0.00008;
-      this.vy -= H * 0.000015; // slight acceleration upward
-      this.x  += this.vx;
-      this.y  += this.vy;
-      const t = this.life / this.maxLife;
-      // Alpha: fade in first 15%, hold, fade out last 30%
-      if (t < 0.15)      this.alpha = t / 0.15 * 0.55;
-      else if (t < 0.70) this.alpha = 0.55;
-      else               this.alpha = (1 - t) / 0.30 * 0.55;
-      if (this.life >= this.maxLife) this.reset(W, H, emitter);
-    }
-    draw(ctx) {
-      const r = this.baseR * (0.3 + this.life / this.maxLife * 0.7);
-      const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, r);
-      grad.addColorStop(0,   this.color.replace(")", `, ${this.alpha})`).replace("hsl", "hsla"));
-      grad.addColorStop(0.5, this.color.replace(")", `, ${this.alpha * 0.5})`).replace("hsl", "hsla"));
-      grad.addColorStop(1,   "hsla(160,70%,15%,0)");
+    // Overlap several soft ellipses to make one tapered wisp.
+    for (const [x, y, width, height, angle] of [
+      [84, 72, 78, 31, -0.12],
+      [139, 63, 89, 34, -0.14],
+      [191, 46, 60, 21, -0.3],
+    ]) {
       ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(width, height);
+      const edge = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      edge.addColorStop(0, "rgba(133, 201, 168, 0.48)");
+      edge.addColorStop(0.4, "rgba(98, 159, 132, 0.24)");
+      edge.addColorStop(1, "rgba(76, 132, 110, 0)");
+      ctx.fillStyle = edge;
+      ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();
     }
+    return texture;
   }
 
-  function createParticles(W, H) {
-    const particles = [];
-    // 10-14 particles per emitter, staggered so they don't all birth together
-    SMOKE_EMITTERS.forEach(em => {
-      const count = 10 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < count; i++) {
-        const p = new Particle(W, H, em);
-        p.life = Math.floor(Math.random() * p.maxLife); // stagger birth
-        particles.push({ p, em });
+  function createGlowTexture() {
+    const texture = document.createElement("canvas");
+    texture.width = texture.height = 128;
+    const ctx = texture.getContext("2d");
+    const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    glow.addColorStop(0, "rgba(255, 204, 124, 0.5)");
+    glow.addColorStop(0.35, "rgba(245, 153, 51, 0.2)");
+    glow.addColorStop(1, "rgba(236, 128, 28, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 128, 128);
+    return texture;
+  }
+
+  function createLensTexture() {
+    const texture = document.createElement("canvas");
+    texture.width = texture.height = 128;
+    const ctx = texture.getContext("2d");
+    const edge = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    edge.addColorStop(0.64, "rgba(0, 0, 0, 0)");
+    edge.addColorStop(1, "rgba(0, 0, 0, 0.28)");
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, 128, 128);
+    const glint = ctx.createRadialGradient(38, 27, 0, 38, 27, 26);
+    glint.addColorStop(0, "rgba(255, 244, 218, 0.16)");
+    glint.addColorStop(1, "rgba(255, 244, 218, 0)");
+    ctx.fillStyle = glint;
+    ctx.fillRect(0, 0, 128, 128);
+    return texture;
+  }
+
+  function drawSmoke(ctx, W, H, texture, time) {
+    ctx.save();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const life = 8 + (i % 3) * 2;
+        const offset = side === 1 ? 0.43 : 0;
+        const progress = (time / life + (i + offset) / 8) % 1;
+        const sway = Math.sin(time * 0.45 + i * 2 + side) * 0.016;
+        const inset = 0.015 + (i % 3) * 0.028 + progress * 0.105 + sway;
+        const x = side === 1 ? 1 - inset : inset;
+        const y = 1.03 - (i % 4) * 0.027 - progress * (0.13 + (i % 3) * 0.035);
+        const width = W * (0.14 + progress * 0.13);
+        const height = H * (0.1 + progress * 0.115);
+        // Fade to zero at each end so wrapping the wisp never produces a jump.
+        ctx.globalAlpha = 0.36 * Math.sin(Math.PI * progress) ** 2;
+        ctx.save();
+        ctx.translate(x * W, y * H);
+        ctx.rotate(side * (0.12 + Math.sin(time * 0.32 + i) * 0.09));
+        ctx.scale(-side, 1);
+        ctx.drawImage(texture, -width / 2, -height / 2, width, height);
+        ctx.restore();
       }
-    });
-    return particles;
+    }
+    ctx.restore();
   }
 
-  // ── Candle flicker state ───────────────────────────────────────────────────
-  function createCandles() {
-    return CANDLES.map(c => ({
-      ...c,
-      phase:  Math.random() * Math.PI * 2,
-      phase2: Math.random() * Math.PI * 2,
-      speed:  0.04 + Math.random() * 0.03,
-      speed2: 0.07 + Math.random() * 0.05,
-    }));
-  }
-
-  function drawCandles(ctx, W, H, candles, frame) {
-    candles.forEach(c => {
-      c.phase  += c.speed;
-      c.phase2 += c.speed2;
-      // Flicker: combine two sine waves for irregular look
-      const flicker = 0.75 + 0.15 * Math.sin(c.phase) + 0.10 * Math.sin(c.phase2 * 2.3);
-      const cx = c.bx * W;
-      const cy = c.by * H;
-
-      // Outer glow (warm amber)
-      const outerR = W * 0.045 * flicker;
-      const outer = ctx.createRadialGradient(cx, cy, 0, cx, cy, outerR);
-      outer.addColorStop(0,   `rgba(255, 180, 60, ${0.18 * flicker})`);
-      outer.addColorStop(0.4, `rgba(255, 140, 20, ${0.10 * flicker})`);
-      outer.addColorStop(1,   "rgba(255,100,0,0)");
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.beginPath();
-      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-      ctx.fillStyle = outer;
-      ctx.fill();
-      ctx.restore();
-
-      // Flame core (bright white-yellow)
-      const fh = W * 0.016 * flicker;
-      const fw = W * 0.006;
-      const flameGrad = ctx.createRadialGradient(cx, cy - fh * 0.3, 0, cx, cy, fh);
-      flameGrad.addColorStop(0,   `rgba(255, 255, 220, ${0.9  * flicker})`);
-      flameGrad.addColorStop(0.3, `rgba(255, 220, 80,  ${0.7  * flicker})`);
-      flameGrad.addColorStop(0.7, `rgba(255, 120, 10,  ${0.4  * flicker})`);
-      flameGrad.addColorStop(1,   "rgba(200,60,0,0)");
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.beginPath();
-      // Teardrop flame shape
-      ctx.ellipse(cx, cy - fh * 0.4, fw * flicker, fh, 0, 0, Math.PI * 2);
-      ctx.fillStyle = flameGrad;
-      ctx.fill();
-      ctx.restore();
-    });
-  }
-
-  // ── Draw atmosphere over the board ────────────────────────────────────────
-  function drawAtmosphere(ctx, W, H, particles, candles, frame) {
-    // Candle flicker first (additive blending, so it brightens the board)
-    drawCandles(ctx, W, H, candles, frame);
-
-    // Smoke particles
-    particles.forEach(({ p, em }) => {
-      p.update(W, H, em);
-      p.draw(ctx);
-    });
+  function drawCandles(ctx, W, H, texture, time) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (const candle of CANDLES) {
+      const flicker = 0.7 + 0.12 * Math.sin(candle.phase + time * candle.speed)
+        + 0.05 * Math.sin(time * candle.speed * 2.7);
+      const radius = W * (0.024 + flicker * 0.016);
+      ctx.globalAlpha = flicker;
+      ctx.drawImage(texture, candle.x * W - radius, candle.y * H - radius, radius * 2, radius * 2);
+    }
+    ctx.restore();
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -281,20 +226,23 @@
 
   async function spell(container, name) {
     skipped = false;
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const [board, raw, map] = await Promise.all([
       load(BOARD_SRC),
       load(PLANCHETTE_SRC),
       fetch(LETTER_MAP_URL).then(r => r.json()),
+      document.fonts.load("700 40px Cinzel").catch(() => {}),
     ]);
 
+    if (skipped) return;
     const planchette = cutPlanchette(raw);
 
     const W = board.naturalWidth, H = board.naturalHeight;
     const cv = document.createElement("canvas");
     cv.width  = W;
     cv.height = H;
-    cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:50;background:#000";
+    cv.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;z-index:50;background:#000";
     container.appendChild(cv);
 
     const g  = cv.getContext("2d");
@@ -303,34 +251,49 @@
     const r  = pw * LENS_R;
 
     const at = ch => ({ x: map[ch].x / 100 * W, y: map[ch].y / 100 * H });
+    const chars = name.toUpperCase().split("");
+    const nameFont = `700 ${W * 0.034}px Cinzel, serif`;
+    g.font = nameFont;
+    const maxNameWidth = W * 0.59;
+    const bannerWidth = Math.min(g.measureText(chars.join("\u2009")).width, maxNameWidth) + W * 0.095;
+    const bannerLeft = (W - bannerWidth) / 2;
+    const banner = g.createLinearGradient(bannerLeft, 0, bannerLeft + bannerWidth, 0);
+    banner.addColorStop(0, "rgba(23, 13, 8, 0)");
+    banner.addColorStop(0.065, "rgba(23, 13, 8, 0.92)");
+    banner.addColorStop(0.935, "rgba(23, 13, 8, 0.92)");
+    banner.addColorStop(1, "rgba(23, 13, 8, 0)");
 
-    let pos   = { x: W * 0.5, y: H * 0.55 };
-    let shown = "";
-    let frame = 0;
+    let pos = { x: W * 0.5, y: H * 0.55 };
+    const shown = [];
 
     // ── Initialise atmosphere ──────────────────────────────────────────────
-    const particles = createParticles(W, H);
-    const candles   = createCandles();
+    const smoke = createSmokeTexture();
+    const glow = createGlowTexture();
+    const lens = createLensTexture();
+    const startedAt = performance.now();
 
     // ── Draw one frame ─────────────────────────────────────────────────────
     function draw(tilt = 0, lift = 0) {
-      frame++;
+      const time = reducedMotion ? 0 : (performance.now() - startedAt) / 1000;
 
       // 1. Board background
       g.drawImage(board, 0, 0, W, H);
 
       // 2. Live atmosphere (smoke + candles) — drawn over the board
-      drawAtmosphere(g, W, H, particles, candles, frame);
+      drawSmoke(g, W, H, smoke, time);
+      drawCandles(g, W, H, glow, time);
 
       // 3. Planchette
-      const s = 1 + lift * 0.08;
+      const bottomClearance = H * 0.99 - pos.y;
+      const fitScale = Math.max(0.55, bottomClearance / (ph * (1 - LENS_Y)));
+      const s = Math.min(1 + lift * 0.08, fitScale);
       g.save();
       g.translate(pos.x, pos.y);
       g.rotate(tilt);
       g.scale(s, s);
       g.shadowColor   = "rgba(0,0,0,.75)";
-      g.shadowBlur    = 30;
-      g.shadowOffsetY = 14 + lift * 30;
+      g.shadowBlur    = 19;
+      g.shadowOffsetY = 9 + lift * 22;
       g.drawImage(planchette, -pw * LENS_X, -ph * LENS_Y, pw, ph);
       g.restore();
 
@@ -346,34 +309,28 @@
         pos.x - src, pos.y - src, src * 2, src * 2,
         pos.x - R,   pos.y - R,   R * 2,   R * 2
       );
-      // Glass shine
-      const shine = g.createRadialGradient(
-        pos.x - R * 0.4, pos.y - R * 0.45, 0,
-        pos.x,           pos.y,             R
-      );
-      shine.addColorStop(0,   "rgba(255,255,255,.28)");
-      shine.addColorStop(0.3, "rgba(255,255,255,0)");
-      shine.addColorStop(1,   "rgba(0,0,0,.45)");
-      g.fillStyle = shine;
-      g.fillRect(pos.x - R, pos.y - R, R * 2, R * 2);
+      g.drawImage(lens, pos.x - R, pos.y - R, R * 2, R * 2);
       g.restore();
 
-      // Gold rim
-      g.strokeStyle = "#c9a24a";
-      g.lineWidth   = W * 0.003;
+      // Outline the gold rim against both the planchette and the board.
       g.beginPath();
       g.arc(pos.x, pos.y, R, 0, Math.PI * 2);
+      g.strokeStyle = "#31200f";
+      g.lineWidth = W * 0.005;
+      g.stroke();
+      g.strokeStyle = "#e9c77b";
+      g.lineWidth = W * 0.0026;
       g.stroke();
 
       // 5. Name banner
-      g.save();
-      g.font        = `${W * 0.038}px Cinzel, serif`;
-      g.textAlign   = "center";
-      g.fillStyle   = "#ffd77a";
-      g.shadowColor = "#000";
-      g.shadowBlur  = 18;
-      g.fillText(shown.split("").join(" "), W / 2, H * 0.58);
-      g.restore();
+      if (shown.length) {
+        g.fillStyle = banner;
+        g.fillRect(bannerLeft, H * 0.519, bannerWidth, H * 0.068);
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillStyle = "#ffe2a0";
+        g.fillText(shown.join("\u2009"), W / 2, H * 0.553, maxNameWidth);
+      }
     }
 
     // ── rAF loop helper ────────────────────────────────────────────────────
@@ -388,6 +345,11 @@
 
     // ── Travel ─────────────────────────────────────────────────────────────
     async function travel(to, ms) {
+      if (reducedMotion) {
+        pos = to;
+        draw();
+        return;
+      }
       const from = { ...pos };
       const same = Math.hypot(to.x - from.x, to.y - from.y) < 5;
       const mid  = {
@@ -408,11 +370,7 @@
       });
     }
 
-    // ── Font warm-up ───────────────────────────────────────────────────────
-    await document.fonts.load("40px Cinzel").catch(() => {});
-
     // ── Per-letter loop ────────────────────────────────────────────────────
-    const chars = name.toUpperCase().split("");
     const perLetterMs = TRAVEL_MS + HOLD_MS;
     const k = Math.min(1, MAX_NAME_MS / (chars.length * perLetterMs));
 
@@ -420,19 +378,21 @@
       if (skipped) break;
       if (map[ch]) {
         await travel(at(ch), TRAVEL_MS * k);
-        await animate(HOLD_MS * k, t => draw(Math.sin(t * Math.PI * 2) * 0.015));
+        await animate(HOLD_MS * k, t => {
+          if (!reducedMotion) draw(Math.sin(t * Math.PI * 2) * 0.015);
+        });
       } else {
-        await animate(400 * k, () => draw());
+        await animate(400 * k, () => { if (!reducedMotion) draw(); });
       }
-      shown += ch;
+      shown.push(ch);
       draw();
     }
 
     // Travel to GOODBYE
-    shown = chars.join("");
-    if (!skipped) await travel(at("GOODBYE"), 900);
-    draw();
-    await animate(1500, () => {});
+    if (!skipped) {
+      await travel(at("GOODBYE"), 900);
+      await animate(1500, () => { if (!reducedMotion) draw(); });
+    }
 
     cv.remove();
   }
