@@ -17,7 +17,7 @@ inclusion: always
 
 ## Screen 1 — Upload
 - Fill the viewport with the candlelit desk and keep the controls on the parchment.
-- Make the two layers of green smoke and the four independently flickering amber glows easy to see. Keep both effects clear of the text and static for reduced motion.
+- Carry distinct green wisps sideways across the bottom. Flicker the four amber glows independently and let the quill feather sway slightly around its base. Keep the parchment clear and hold these effects still for reduced motion.
 - Use the title, subtitle, **Lay your logs here** drop zone, paste textarea, **Summon** button, and three sample links.
 
 ## Screen 2 — Ouija
@@ -26,9 +26,9 @@ inclusion: always
 - Letter positions come from `public/letterMap.json` (calibrated; never guessed).
 - Planchette black background removed by flood-fill from edges (dark interior wood preserved).
 - The gold-rimmed magnifier shows the board at 1.2×. Keep the lens center clear so the active character reads at a glance.
-- Set the revealed name in ivory IBM Plex Mono on a dark backing at the viewport center. Place **Contacting a spirit** near the top and keep the lens in front of the name.
-- Blend green smoke softly into the board's lower edges. Keep the center clear and hold the atmosphere still for reduced motion.
-- Keep Skip outside the canvas at z-index ≥ 60, with high-contrast text and visible keyboard focus. Wire it to `GhostFX.skip()`.
+- Set the revealed name in ivory IBM Plex Mono on a dark backing at the viewport center. Match the **Contacting a spirit** heading to the same weight and tracking, and keep the lens in front of the name.
+- Carry the same green wisps sideways across the bottom of the board and flicker the amber candle glows. Keep the center clear and hold the atmosphere still for reduced motion.
+- Let the Ouija sequence finish at GOODBYE before opening the terminal.
 - LLM analysis pre-fetched while Screen 2 plays so it is ready on arrival at Screen 3.
 
 ## Transition (Screen 2 → Screen 3)
