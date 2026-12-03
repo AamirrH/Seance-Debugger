@@ -41,7 +41,6 @@ const uploadMist     = document.getElementById("upload-mist");
 
 const screenOuija    = document.getElementById("screen-ouija");
 const ouijaStage     = document.getElementById("ouija-stage");
-const skipBtn        = document.getElementById("skip-btn");
 
 const screenTerminal   = document.getElementById("screen-terminal");
 const ghostNameDisplay = document.getElementById("ghost-name-display");
@@ -237,9 +236,6 @@ async function transitionToOuija() {
     transitionOverlay.style.transition = "";
     transitionOverlay.style.opacity    = "1";
   }
-
-  // Wire Skip button — keep the button, just forward clicks to GhostFX
-  skipBtn.onclick = () => GhostFX.skip();
 
   // Run the full Ouija animation; GhostFX mounts/unmounts its own DOM
   await GhostFX.spell(ouijaStage, state.ghostName || "GHOST");

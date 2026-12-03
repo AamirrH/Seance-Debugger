@@ -271,13 +271,17 @@
   async function spell(container, name) {
     skipped = false;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const fontFamily = getComputedStyle(container).getPropertyValue("--font-mono").trim() || "monospace";
+    const type = getComputedStyle(container);
+    const fontFamily = type.getPropertyValue("--font-mono").trim() || "monospace";
+    const fontWeight = type.getPropertyValue("--ouija-font-weight").trim() || "700";
+    const tracking = parseFloat(type.getPropertyValue("--ouija-tracking")) || 0;
+    const ink = type.getPropertyValue("--ouija-ink").trim() || "#ffe2a0";
 
     const [board, raw, map] = await Promise.all([
       load(BOARD_SRC),
       load(PLANCHETTE_SRC),
       fetch(LETTER_MAP_URL).then(r => r.json()),
-      document.fonts.load(`700 40px ${fontFamily}`).catch(() => {}),
+      document.fonts.load(`${fontWeight} 40px ${fontFamily}`).catch(() => {}),
     ]);
 
     if (skipped) return;
@@ -310,9 +314,12 @@
     viewportObserver.observe(cv);
 
     const at = ch => ({ x: map[ch].x / 100 * W, y: map[ch].y / 100 * H });
-    const chars = name.toUpperCase().split("");
-    g.font = `700 ${W * 0.034}px ${fontFamily}`;
-    const nameMetrics = g.measureText(chars.join("\u2009"));
+    const fullName = name.toUpperCase();
+    const chars = fullName.split("");
+    const nameSize = W * 0.034;
+    g.font = `${fontWeight} ${nameSize}px ${fontFamily}`;
+    g.letterSpacing = `${nameSize * tracking}px`;
+    const nameMetrics = g.measureText(fullName);
     const nameBaseline = (H + nameMetrics.actualBoundingBoxAscent - nameMetrics.actualBoundingBoxDescent) / 2;
     const maxNameWidth = W * 0.49;
     const bannerWidth = Math.min(nameMetrics.width, maxNameWidth) + W * 0.095;
@@ -325,7 +332,7 @@
     banner.addColorStop(1, "rgba(23, 13, 8, 0)");
 
     let pos = { x: W * 0.5, y: H * 0.55 };
-    const shown = [];
+    let shown = "";
 
     // ── Initialise atmosphere ──────────────────────────────────────────────
     const smoke = (smokeTexture ??= createSmokeTexture());
@@ -349,8 +356,8 @@
         g.fillStyle = banner;
         g.fillRect(bannerLeft, (H - bannerHeight) / 2, bannerWidth, bannerHeight);
         g.textAlign = "center";
-        g.fillStyle = "#ffe2a0";
-        g.fillText(shown.join("\u2009"), W / 2, nameBaseline, maxNameWidth);
+        g.fillStyle = ink;
+        g.fillText(shown, W / 2, nameBaseline, maxNameWidth);
       }
 
       // 3. Planchette
@@ -447,7 +454,7 @@
         } else {
           await animate(400 * k, () => { if (!reducedMotion) draw(); });
         }
-        shown.push(ch);
+        shown += ch;
         draw();
       }
 

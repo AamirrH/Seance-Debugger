@@ -358,7 +358,10 @@ html, body {
    SCREEN 2: OUIJA
    ═══════════════════════════════════════════════════════════════════════════ */
 
-#screen-ouija .stage {
+#screen-ouija {
+  --ouija-font-weight: 700;
+  --ouija-tracking: 0.08em;
+  --ouija-ink: #ffe2a0;
   background: #000;
 }
 
@@ -369,11 +372,14 @@ html, body {
   left: 50%;
   transform: translateX(-50%);
   padding: 0.5rem 1.7rem;
-  background: linear-gradient(90deg, transparent, #170d08eb 12%, #170d08eb 88%, transparent);
-  color: #ffe2a0;
-  font: 500 clamp(0.9rem, 1.9dvh, 1.2rem)/1.2 var(--font-mono);
-  letter-spacing: 0.08em;
+  border-block: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #79542f 22%, #79542f 78%, transparent) 1;
+  background: linear-gradient(90deg, transparent, #170d08f2 16%, #170d08f2 84%, transparent);
+  color: var(--ouija-ink);
+  font: var(--ouija-font-weight) clamp(1rem, 2.1dvh, 1.25rem)/1.2 var(--font-mono);
+  letter-spacing: var(--ouija-tracking);
   text-align: center;
+  text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -486,34 +492,6 @@ html, body {
 .name-letter.revealed {
   opacity: 1;
   transform: translateY(0) scale(1);
-}
-
-/* ── Skip button — always above GhostFX layers (z-index > 50) ───────────── */
-.skip-btn {
-  position: absolute;
-  bottom: 4%;
-  right: 4%;
-  z-index: 60;
-  min-height: 44px;
-  padding: 0.5rem 0.9rem;
-  background: #21150e;
-  border: 1px solid #a47a42;
-  color: #ffe2a0;
-  font: 500 1rem/1.2 var(--font-mono);
-  letter-spacing: 0.06em;
-  border-radius: var(--radius);
-  cursor: pointer;
-  pointer-events: all;
-}
-
-.skip-btn:hover {
-  background: #3b2517;
-  border-color: #ffe2a0;
-}
-
-.skip-btn:focus-visible {
-  outline: 2px solid #ffe2a0;
-  outline-offset: 3px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
