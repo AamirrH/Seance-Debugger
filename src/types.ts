@@ -1,5 +1,7 @@
 // Core shared types
 
+import type { GhostClassification } from "./ghostCodex.js";
+
 export interface ParsedLine {
   lineNo: number;
   timestamp: string | null;
@@ -43,6 +45,7 @@ export interface SeanceSession {
   ghostName: string;
   serviceName: string;
   autopsy: Autopsy;
+  classification?: GhostClassification;
   lines: ParsedLine[];
   createdAt: Date;
 }

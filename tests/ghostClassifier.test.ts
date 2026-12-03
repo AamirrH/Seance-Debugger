@@ -26,6 +26,23 @@ describe("Ghost Codex", () => {
     for (const entry of GHOST_CODEX) expect(entry.ghostName).toMatch(/^[A-Za-z0-9 -]{1,16}$/);
   });
 
+  it("resolves every catalog ID to the supplied name in catalog order", async () => {
+    const expectedNames = [
+      "Nullshee", "Doppeltype", "Indexwraith", "Stackgeist", "Memnigo", "Leakubus", "Exorcistion", "Assertak",
+      "Portcullis", "Portbanshee", "Authdjinn", "Doppelkey", "Constrak", "Deadlockgeist", "Diskendigo", "Corruptichor", "Querylich",
+      "Namespectre", "Portwight", "Timeoutraith", "Resetrevenant", "Handjinn", "Pipeling", "Packetshee",
+      "Requesthag", "Authvamp", "Forbiden", "Lostwight", "Conflictgeist", "Payloadgorgon", "Ratestorm", "Internlich", "Gatekeeperghoul", "Servicerevenant", "Chronomancer",
+      "Cpulich", "Memvampire", "Threadweaver", "Pooltergeist", "Requestraith", "Heapgorgon", "Queuebaba", "Latencydjinn",
+      "Credentraith", "Tokenlich", "Sigilwitch", "Permissiondemon", "Ratebanshee", "Crosswitch", "Certrevenant", "Intrudjinn",
+      "Bootbanshee", "Healthghoul", "Containlich", "Imagewraith", "Configchangeling", "Accessoni", "Diskwendigo", "Filepoltergeist", "Versiondoppel",
+    ];
+    const evidence = GHOST_CODEX.map(entry => `ERROR ${entry.category}: ${entry.error}`).join("\n");
+    llm.mockResolvedValue(JSON.stringify({ errors: GHOST_CODEX.map((entry, i) => ({ id: entry.id, lines: [i + 1] })) }));
+    const result = await classify(evidence);
+    expect(result.source).toBe("llm");
+    expect(result.errors.map(entry => entry.ghostName)).toEqual(expectedNames);
+  });
+
   it("keeps model order and uses only catalog IDs supported by input lines", async () => {
     llm.mockResolvedValue(JSON.stringify({ errors: [
       { id: "made-up.ghost", lines: [1] },

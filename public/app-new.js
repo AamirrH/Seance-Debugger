@@ -17,11 +17,13 @@ let state = {
   ghostName:   null,
   serviceName: null,
   autopsy:     null,
+  classification: null,
   inputHistory: [],
   historyIdx:  -1,
 };
 
 let analysisFetchPromise = null;
+let seancePending = false;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DOM REFS
@@ -101,6 +103,7 @@ fileInput.addEventListener("change", () => {
 });
 
 function readFileAndSummon(file) {
+  if (seancePending) return;
   clearUploadError();
   setUploadFilename(file.name);
   if (file.size > 2 * 1024 * 1024) { showUploadError("File exceeds 2 MB limit."); return; }
@@ -125,8 +128,12 @@ summonBtn.addEventListener("click", () => {
 });
 
 async function startSeance(text) {
+  if (seancePending) return;
+  seancePending = true;
+  dropZone.disabled = true;
+  summonBtn.disabled = true;
   clearUploadError();
-  setLoadingText(true, "Summoning the ghost...");
+  setLoadingText(true, "Identifying the crash...");
   try {
     const res  = await fetch("/api/seance", {
       method: "POST",
@@ -141,6 +148,7 @@ async function startSeance(text) {
     state.ghostName   = data.ghostName;
     state.serviceName = data.serviceName;
     state.autopsy     = data.autopsy;
+    state.classification = data.classification;
 
     // Start LLM fetch in parallel while Ouija plays
     prefetchAnalysis();
@@ -149,6 +157,10 @@ async function startSeance(text) {
   } catch (err) {
     setLoadingText(false);
     showUploadError("Connection failed: " + err.message);
+  } finally {
+    seancePending = false;
+    dropZone.disabled = false;
+    summonBtn.disabled = false;
   }
 }
 
@@ -174,15 +186,17 @@ async function loadSamples() {
 }
 
 async function loadSample(id) {
+  if (seancePending) return;
   clearUploadError();
   setUploadFilename("");
   setLoadingText(true, "Loading sample...");
   try {
     const res    = await fetch(`/api/seance/samples/${id}`);
     const sample = await res.json();
-    setLoadingText(false);
+    if (!res.ok) throw new Error(sample.error || "Sample unavailable");
     await startSeance(sample.text);
   } catch (err) {
+    if (seancePending) return;
     setLoadingText(false);
     showUploadError("Failed to load sample: " + err.message);
   }
@@ -193,19 +207,12 @@ async function loadSample(id) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 function prefetchAnalysis() {
-  const question =
-    `Give an in-depth analysis of this crash in first person as the ghost of ${state.serviceName}. ` +
-    `Use these exact sections in order:\n` +
-    `1. WHO I WAS\n2. MY FINAL MOMENTS\n3. WHAT KILLED ME\n` +
-    `4. THE EVIDENCE\n5. HOW TO STOP IT HAPPENING AGAIN\n6. WHAT I CANNOT REMEMBER\n\n` +
-    `Cite every claim with line numbers as [L42] or [L40-44]. Be thorough and specific.`;
-
   analysisFetchPromise = fetch(`/api/seance/${state.sessionId}/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify({ question: "Explain what happened in this crash and how to prevent it.", mode: "analysis" }),
   })
-  .then(r => r.json())
+  .then(r => r.ok ? r.json() : null)
   .catch(() => null);
 }
 
@@ -286,6 +293,7 @@ async function transitionToTerminal() {
   transitionOverlay.style.opacity    = "1";
 
   terminalInput.focus();
+  showCodexSummary();
   await showAnalysis();
 }
 
@@ -293,19 +301,32 @@ async function transitionToTerminal() {
 // SCREEN 3: TERMINAL
 // ══════════════════════════════════════════════════════════════════════════════
 
-async function showAnalysis() {
-  printSystem(`The ghost of ${state.serviceName} speaks.`);
+function showCodexSummary() {
+  printSystem(`${state.ghostName} speaks for ${state.serviceName}.`);
+  const classification = state.classification;
+  if (!classification) return;
+  if (!classification.errors.length) {
+    printSystem("The logs had no supported Codex match.");
+    return;
+  }
+  const primaryLabel = classification.source === "deterministic" ? "Log pattern match" : "Codex match";
+  classification.errors.forEach(({ category, error, lines }, index) => {
+    const label = index === 0 ? primaryLabel : "Also detected";
+    printSystem(`${label} — ${category} / ${error} ${lines.map(line => `[L${line}]`).join(" ")}`);
+  });
+}
 
+async function showAnalysis() {
   let data = null;
   if (analysisFetchPromise) {
     printSystem("Retrieving memories...");
     data = await analysisFetchPromise;
   }
 
-  if (data && data.answer) {
+  if (data?.answer && !data.llmFailed) {
     await typewriterPrint(data.answer, data.invalidCitations || []);
   } else {
-    printSystem("The ghost is silent. Showing what I know.");
+    printSystem("Chat model unavailable. Showing the parsed evidence.");
     showDeterministicAnalysis();
   }
 }
@@ -363,9 +384,12 @@ function printSystem(text)          { appendLine("*", "line-prefix-system", text
 function printError(text)           { appendLine("!", "line-prefix-system", text, "line-error");       }
 
 function formatText(html, inv = []) {
-  return html.replace(/\[L(\d+)(?:-(\d+))?\]/g, (match, from) => {
-    const n   = parseInt(from, 10);
-    const cls = inv.includes(n) ? "citation-invalid" : "citation";
+  return html.replace(/\[L(\d+)(?:-(\d+))?\]/g, (match, start, end) => {
+    const from = Number(start);
+    const to = end ? Number(end) : from;
+    const invalid = !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || to < from
+      || inv.some(line => line >= from && line <= to);
+    const cls = invalid ? "citation-invalid" : "citation";
     return `<span class="${cls}">${match}</span>`;
   });
 }
@@ -439,7 +463,7 @@ function downloadMd(md) {
 }
 
 function resetToUpload() {
-  state = { sessionId: null, ghostName: null, serviceName: null, autopsy: null,
+  state = { sessionId: null, ghostName: null, serviceName: null, autopsy: null, classification: null,
             inputHistory: [], historyIdx: -1 };
   analysisFetchPromise = null;
   terminalOutput.innerHTML = "";
