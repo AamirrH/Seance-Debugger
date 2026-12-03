@@ -12,12 +12,13 @@ inclusion: always
   - `Ornate Antique Ouija Planchette.png` — moving planchette (black bg removed by GhostFX.cutPlanchette)
   - `Haunted Brass CRT with Teal Mist.png` — terminal screen background (100% × 100%, not object-fit)
   - `Lunging Neon Ectoplasm Ghost.png` — ghost beside terminal text (black bg removed by GhostFX.cutGhost)
-- Fonts: Cinzel for headings, IBM Plex Mono for body and terminal text.
+- IBM Plex Mono is the shared typeface for app screens, the canvas, and the calibration tools. Use size and weight for hierarchy.
 - No emoji anywhere in the UI.
 
 ## Screen 1 — Upload
-- Near-black background with faint radial-gradient mist. No board, no planchette, no ghost.
-- Contents: title, drop zone ("Bury a crash"), paste textarea, Summon button, 3 sample links.
+- Fill the viewport with the candlelit desk and keep the controls on the parchment.
+- Make the two layers of green smoke and the four independently flickering amber glows easy to see. Keep both effects clear of the text and static for reduced motion.
+- Use the title, subtitle, **Lay your logs here** drop zone, paste textarea, **Summon** button, and three sample links.
 
 ## Screen 2 — Ouija
 - Ouija animation entirely owned by `public/ghost-fx.js` (`GhostFX.spell(container, ghostName)`).
@@ -25,7 +26,7 @@ inclusion: always
 - Letter positions come from `public/letterMap.json` (calibrated; never guessed).
 - Planchette black background removed by flood-fill from edges (dark interior wood preserved).
 - The gold-rimmed magnifier shows the board at 1.2×. Keep the lens center clear so the active character reads at a glance.
-- Set the revealed name in ivory Cinzel on a dark backing in the clear band between letters and numbers.
+- Set the revealed name in ivory IBM Plex Mono on a dark backing at the viewport center. Place **Contacting a spirit** near the top and keep the lens in front of the name.
 - Blend green smoke softly into the board's lower edges. Keep the center clear and hold the atmosphere still for reduced motion.
 - Keep Skip outside the canvas at z-index ≥ 60, with high-contrast text and visible keyboard focus. Wire it to `GhostFX.skip()`.
 - LLM analysis pre-fetched while Screen 2 plays so it is ready on arrival at Screen 3.
