@@ -17,7 +17,7 @@
   const LENS_X = 0.493;   // lens-centre x as fraction of planchette width
   const LENS_Y = 0.47;    // lens-centre y as fraction of planchette height
   const LENS_R = 0.165;   // lens radius as fraction of planchette width
-  const ZOOM   = 1.8;     // magnifier zoom
+  const ZOOM   = 1.2;     // magnifier zoom — lower = wider view, letter fits fully inside lens
 
   // ── Movement timing ────────────────────────────────────────────────────────
   // Travel and hold times per letter, in ms.
