@@ -236,11 +236,32 @@ html, body {
   color: var(--ink-red);
 }
 
+.upload-quill,
 .upload-candle,
 .upload-mist,
 #upload-blackout {
   position: absolute;
   pointer-events: none;
+}
+
+.upload-quill {
+  inset: 0;
+  background: inherit;
+  mask-image:
+    radial-gradient(ellipse 5.9% 13% at 72% 2%, #000 58%, transparent),
+    radial-gradient(ellipse 5% 10.2% at 75.5% 10.4%, #000 58%, transparent),
+    radial-gradient(ellipse 4.5% 8.9% at 78.7% 17.5%, #000 52%, transparent),
+    radial-gradient(ellipse 3% 5.8% at 80.7% 22.4%, #000 48%, transparent);
+  transform-origin: 82% 24.7%;
+  animation: upload-quill-breeze 5.8s ease-in-out infinite;
+}
+
+@keyframes upload-quill-breeze {
+  0%, 100% { transform: rotate(0deg); }
+  23% { transform: rotate(-0.96deg); }
+  43% { transform: rotate(0.23deg); }
+  70% { transform: rotate(0.68deg); }
+  87% { transform: rotate(-0.19deg); }
 }
 
 .upload-candle {
@@ -321,6 +342,7 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #screen-upload .upload-quill,
   #screen-upload .upload-candle::before,
   #screen-upload .upload-candle::after,
   #screen-upload #upload-blackout {
