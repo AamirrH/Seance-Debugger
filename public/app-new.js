@@ -35,6 +35,8 @@ const summonBtn      = document.getElementById("summon-btn");
 const sampleLinks    = document.getElementById("sample-links");
 const uploadError    = document.getElementById("upload-error");
 const uploadLoading  = document.getElementById("upload-loading");
+const uploadFilename = document.getElementById("upload-filename");
+const uploadBlackout = document.getElementById("upload-blackout");
 
 const screenOuija    = document.getElementById("screen-ouija");
 const ouijaStage     = document.getElementById("ouija-stage");
@@ -76,8 +78,14 @@ function escapeHtml(str) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 dropZone.addEventListener("click", () => fileInput.click());
-dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
-dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+dropZone.addEventListener("dragover", e => {
+  if (!e.dataTransfer.types.includes("Files")) return;
+  e.preventDefault();
+  dropZone.classList.add("drag-over");
+});
+dropZone.addEventListener("dragleave", e => {
+  if (!dropZone.contains(e.relatedTarget)) dropZone.classList.remove("drag-over");
+});
 dropZone.addEventListener("drop", e => {
   e.preventDefault();
   dropZone.classList.remove("drag-over");
@@ -90,6 +98,8 @@ fileInput.addEventListener("change", () => {
 });
 
 function readFileAndSummon(file) {
+  clearUploadError();
+  setUploadFilename(file.name);
   if (file.size > 2 * 1024 * 1024) { showUploadError("File exceeds 2 MB limit."); return; }
   const reader = new FileReader();
   reader.onload  = e => startSeance(e.target.result);
@@ -97,10 +107,17 @@ function readFileAndSummon(file) {
   reader.readAsText(file);
 }
 
+function setUploadFilename(name) {
+  uploadFilename.hidden = !name;
+  uploadFilename.textContent = name;
+  uploadFilename.title = name;
+}
+
 summonBtn.addEventListener("click", () => {
   clearUploadError();
   const text = pasteText.value.trim();
   if (!text) { showUploadError("Paste or upload a crash log first."); return; }
+  setUploadFilename("");
   startSeance(text);
 });
 
@@ -139,11 +156,15 @@ async function loadSamples() {
     const samples = await res.json();
     sampleLinks.innerHTML = "";
     for (const s of samples) {
-      const a = document.createElement("span");
+      const a = document.createElement("a");
       a.className   = "sample-link";
+      a.href        = `/api/seance/samples/${s.id}`;
       a.textContent = s.title;
       a.title       = s.description;
-      a.addEventListener("click", () => loadSample(s.id));
+      a.addEventListener("click", e => {
+        e.preventDefault();
+        loadSample(s.id);
+      });
       sampleLinks.appendChild(a);
     }
   } catch {}
@@ -151,6 +172,7 @@ async function loadSamples() {
 
 async function loadSample(id) {
   clearUploadError();
+  setUploadFilename("");
   setLoadingText(true, "Loading sample...");
   try {
     const res    = await fetch(`/api/seance/samples/${id}`);
@@ -189,21 +211,28 @@ function prefetchAnalysis() {
 // ══════════════════════════════════════════════════════════════════════════════
 
 async function transitionToOuija() {
-  // Fade to black
-  transitionOverlay.style.opacity    = "1";
-  transitionOverlay.style.transition = "";
-  transitionOverlay.hidden = false;
-  await sleep(600);
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotion) {
+    screenUpload.classList.add("upload-departing");
+    await uploadBlackout.getAnimations()[0]?.finished.catch(() => {});
+    transitionOverlay.style.opacity = "1";
+    transitionOverlay.style.transition = "";
+    transitionOverlay.hidden = false;
+  }
 
   showScreen(screenOuija);
 
-  // Fade board in
-  transitionOverlay.style.transition = "opacity 0.6s ease";
-  transitionOverlay.style.opacity    = "0";
-  await sleep(650);
-  transitionOverlay.hidden           = true;
-  transitionOverlay.style.transition = "";
-  transitionOverlay.style.opacity    = "1";
+  if (!reducedMotion) {
+    screenUpload.classList.remove("upload-departing");
+    // Fade board in
+    transitionOverlay.getBoundingClientRect();
+    transitionOverlay.style.transition = "opacity 0.6s ease";
+    transitionOverlay.style.opacity    = "0";
+    await sleep(650);
+    transitionOverlay.hidden           = true;
+    transitionOverlay.style.transition = "";
+    transitionOverlay.style.opacity    = "1";
+  }
 
   // Wire Skip button — keep the button, just forward clicks to GhostFX
   skipBtn.onclick = () => GhostFX.skip();
@@ -415,6 +444,7 @@ function resetToUpload() {
   analysisFetchPromise = null;
   terminalOutput.innerHTML = "";
   pasteText.value = "";
+  setUploadFilename("");
   clearUploadError();
   showScreen(screenUpload);
 }
