@@ -345,11 +345,12 @@ html, body {
   transform: translateY(0) scale(1);
 }
 
-/* ── Skip button ────────────────────────────────────────────────────────── */
+/* ── Skip button — always above GhostFX layers (z-index > 50) ───────────── */
 .skip-btn {
   position: absolute;
   bottom: 4%;
   right: 4%;
+  z-index: 60;
   padding: 0.4rem 1rem;
   background: rgba(0,0,0,0.65);
   border: 1px solid rgba(212,175,55,0.4);
@@ -360,6 +361,7 @@ html, body {
   border-radius: var(--radius);
   cursor: pointer;
   transition: all var(--transition);
+  pointer-events: all;
 }
 
 .skip-btn:hover {
@@ -368,61 +370,26 @@ html, body {
   color: #d4af37;
 }
 
-/* ── Calibration-missing message ─────────────────────────────────────────── */
-.calibration-msg {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0,0,0,0.75);
-}
-
-.calibration-msg p {
-  font-family: var(--font-heading);
-  color: #d4af37;
-  font-size: 1.1rem;
-  text-align: center;
-  padding: 2rem;
-  border: 1px solid rgba(212,175,55,0.4);
-  max-width: 500px;
-  line-height: 1.8;
-}
-
-/* ── Current-letter highlight ring (positioned by JS over letter on board) ─ */
-.letter-highlight {
-  position: absolute;
-  width: 3.5%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid rgba(212,175,55,0.7);
-  box-shadow: 0 0 10px rgba(212,175,55,0.5);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s ease, left 0s, top 0s;
-}
-
-.letter-highlight.active {
-  opacity: 1;
-}
-
 /* ═══════════════════════════════════════════════════════════════════════════
    SCREEN 3: CRT TERMINAL
    ═══════════════════════════════════════════════════════════════════════════ */
 
-#screen-terminal .stage {
-  background: #000;
+/* Terminal stage fills the entire window — position fixed, inset 0 */
+.terminal-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  background-image: url('/assets/Haunted Brass CRT with Teal Mist.png');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
 }
 
-.terminal-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-}
+/* Remove the old .terminal-bg img — no longer needed */
+.terminal-bg { display: none; }
 
 .terminal-layout {
   position: absolute;
@@ -550,7 +517,7 @@ html, body {
   color: var(--dim);
 }
 
-/* Ghost column */
+/* Ghost column — no transform, opacity, or filter that would isolate the stacking context */
 .ghost-column {
   flex: 0 0 35%;
   display: flex;
@@ -564,9 +531,11 @@ html, body {
   height: auto;
   max-height: 75%;
   object-fit: contain;
+  /* Blend against the CRT background — no isolated stacking context above this element */
   mix-blend-mode: screen;
-  filter: drop-shadow(0 0 30px rgba(57, 255, 20, 0.4));
+  /* No box-shadow, no filter, no background */
   animation: ghost-idle 4s ease-in-out infinite;
+  display: block;
 }
 
 @keyframes ghost-idle {

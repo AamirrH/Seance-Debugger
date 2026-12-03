@@ -21,7 +21,7 @@
         <p class="upload-subtitle">Summon the spirit of your crashed service</p>
 
         <div class="drop-zone" id="drop-zone">
-          <div class="drop-icon">💀</div>
+          <div class="drop-skull">&#9760;</div>
           <p class="drop-label">Bury a crash</p>
           <p class="drop-hint">Drop a log file here or click to upload</p>
           <input type="file" id="file-input" accept=".log,.txt,.json,.out,.err" hidden />
@@ -29,7 +29,8 @@
 
         <div class="paste-section">
           <label for="paste-text" class="paste-label">Or paste your stack trace:</label>
-          <textarea id="paste-text" class="paste-area" rows="8" placeholder="Paste error logs, stack traces, or thread dumps here..."></textarea>
+          <textarea id="paste-text" class="paste-area" rows="8"
+            placeholder="Paste error logs, stack traces, or thread dumps here..."></textarea>
         </div>
 
         <button id="summon-btn" class="btn-summon">Summon</button>
@@ -47,27 +48,14 @@
 
   <!-- ══════════════════════════════════════════════════════════════════════
        SCREEN 2: OUIJA
+       GhostFX.spell() mounts its own board + planchette + magnifier + banner.
+       Only the Skip button lives here permanently.
        ══════════════════════════════════════════════════════════════════════ -->
-  <div id="screen-ouija" class="screen" style="display: none;">
+  <div id="screen-ouija" class="screen" style="display:none;">
     <div class="stage" id="ouija-stage">
-      <!-- Board fills the stage -->
-      <img src="/assets/Candlelit Antique Ouija Board.png"
-           alt="Ouija Board" class="ouija-board" id="ouija-board" />
+      <!-- GhostFX mounts everything here -->
 
-      <!-- Gold highlight ring that sits over the current letter on the board -->
-      <div class="letter-highlight" id="letter-highlight"></div>
-
-      <!-- Planchette: JS sets left/top in % -->
-      <div class="planchette-wrap" id="planchette-wrap">
-        <img src="/assets/Ornate Antique Ouija Planchette.png"
-             alt="Planchette" class="planchette-img" id="planchette-img" />
-        <!-- Magnifier sits inside planchette-wrap, centred on its lens hole -->
-        <div class="magnifier" id="magnifier"></div>
-      </div>
-
-      <!-- Ghost name builds up here letter by letter -->
-      <div class="name-banner" id="name-banner"></div>
-
+      <!-- Skip is a permanent fixture, z-index above GhostFX layers -->
       <button class="skip-btn" id="skip-btn">Skip</button>
     </div>
   </div>
@@ -75,29 +63,32 @@
   <!-- ══════════════════════════════════════════════════════════════════════
        SCREEN 3: CRT TERMINAL
        ══════════════════════════════════════════════════════════════════════ -->
-  <div id="screen-terminal" class="screen" style="display: none;">
-    <div class="stage">
-      <img src="/assets/Haunted Brass CRT with Teal Mist.png" alt="Terminal" class="terminal-bg" />
-      
+  <div id="screen-terminal" class="screen" style="display:none;">
+    <div class="stage terminal-stage">
+
       <div class="terminal-layout">
         <div class="text-column">
           <div class="terminal-header">
             <span class="ghost-name-display" id="ghost-name-display"></span>
             <span class="service-name-display" id="service-name-display"></span>
           </div>
-          
+
           <div class="terminal-output" id="terminal-output"></div>
-          
+
           <div class="terminal-input-row">
             <span class="prompt">></span>
-            <input type="text" id="terminal-input" class="terminal-input" placeholder="Ask the ghost..." autocomplete="off" spellcheck="false" />
+            <input type="text" id="terminal-input" class="terminal-input"
+              placeholder="Ask the ghost..." autocomplete="off" spellcheck="false" />
           </div>
         </div>
 
         <div class="ghost-column">
-          <img src="/assets/Lunging Neon Ectoplasm Ghost.png" alt="Ghost" class="ghost-img" id="ghost-img" />
+          <!-- src is replaced with transparent cut version by GhostFX.cutGhost() -->
+          <img src="/assets/Lunging Neon Ectoplasm Ghost.png"
+               alt="Ghost" class="ghost-img" id="ghost-img" />
         </div>
       </div>
+
     </div>
   </div>
 
@@ -106,6 +97,7 @@
        ══════════════════════════════════════════════════════════════════════ -->
   <div id="transition-overlay" class="transition-overlay" hidden></div>
 
+  <script src="/ghost-fx.js"></script>
   <script src="/app-new.js"></script>
 </body>
 </html>
