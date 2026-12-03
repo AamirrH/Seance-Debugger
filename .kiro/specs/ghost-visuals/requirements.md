@@ -32,6 +32,7 @@ An error returns to `INTAKE` with a message. `banish` returns from `TERMINAL` to
 - IF the call is still running, THEN the planchette drifts in slow circles.
 
 ## O3. Planchette animation (P0)
+- The rebuilt UI follows the [Screen 2 requirements](../ui-rebuild/requirements.md#screen-2-ouija-screen-ouija) for timing, atmosphere, and the name display.
 - `letterMap.json` holds the `{x, y}` percentage of every letter and digit on the board.
 - A calibration mode (`?calibrate=1`) records positions by clicking each character in order and outputs the JSON.
 - The glass lens, not the image center, SHALL land on the target. Store the lens offset as a setting.

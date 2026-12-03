@@ -21,12 +21,13 @@ inclusion: always
 
 ## Screen 2 — Ouija
 - Ouija animation entirely owned by `public/ghost-fx.js` (`GhostFX.spell(container, ghostName)`).
-- `GhostFX` draws everything on a single `<canvas>` (position:fixed, 100vw × 100vh, z-index 50).
+- `GhostFX` draws the board, atmosphere, planchette, and name on one fixed viewport canvas at z-index 50. Preserve the board's aspect ratio so its frame and candles stay visible.
 - Letter positions come from `public/letterMap.json` (calibrated; never guessed).
 - Planchette black background removed by flood-fill from edges (dark interior wood preserved).
-- Magnifier: circular region at the lens centre showing board at ZOOM 1.8×; gold `#c9a24a` rim; glass shine.
-- Name banner rendered in Cinzel `#ffd77a` at canvas y=58%.
-- Skip button lives outside the canvas at z-index ≥ 60; wired to `GhostFX.skip()`.
+- The gold-rimmed magnifier shows the board at 1.2×. Keep the lens center clear so the active character reads at a glance.
+- Set the revealed name in ivory Cinzel on a dark backing in the clear band between letters and numbers.
+- Blend green smoke softly into the board's lower edges. Keep the center clear and hold the atmosphere still for reduced motion.
+- Keep Skip outside the canvas at z-index ≥ 60, with high-contrast text and visible keyboard focus. Wire it to `GhostFX.skip()`.
 - LLM analysis pre-fetched while Screen 2 plays so it is ready on arrival at Screen 3.
 
 ## Transition (Screen 2 → Screen 3)
