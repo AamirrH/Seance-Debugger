@@ -1,6 +1,5 @@
 import express from "express";
 import path from "path";
-import { fileURLToPath } from "url";
 import seanceRouter from "./routes/seance.js";
 
 // Load .env if present (simple manual loader, no dotenv dependency)
@@ -17,9 +16,7 @@ if (fs.existsSync(envPath)) {
 const app = express();
 const PORT = parseInt(process.env.PORT ?? "3000", 10);
 
-// Resolve public directory
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// Resolve public directory (CJS __dirname is available)
 const publicDir = path.join(__dirname, "..", "public");
 
 app.use(express.json({ limit: "3mb" }));
