@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terminal Ghost Debugger</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- ══ OUIJA BOARD SCREEN ══════════════════════════════════════════════ -->
+  <div id="screen-board" class="screen active">
+    <div class="board-container">
+      <img src="/assets/Candlelit Antique Ouija Board.png" alt="Ouija Board" class="board-img" />
+      <div class="board-overlay">
+        <h1 class="board-title">TERMINAL GHOST DEBUGGER</h1>
+        <p class="board-subtitle">Drop a crash log to summon the ghost</p>
+
+        <div id="drop-zone" class="drop-zone" role="button" tabindex="0" aria-label="Drop crash log here">
+          <div class="drop-icon">👻</div>
+          <p class="drop-label">Drop a log file here<br/>or click to paste / upload</p>
+          <input type="file" id="file-input" accept=".log,.txt,.json,.out,.err" hidden />
+        </div>
+
+        <div class="samples-row">
+          <span class="samples-label">Try a sample:</span>
+          <div id="sample-buttons" class="sample-buttons"></div>
+        </div>
+
+        <div id="board-error" class="board-error" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PASTE MODAL ═════════════════════════════════════════════════════ -->
+  <div id="paste-modal" class="modal" hidden role="dialog" aria-modal="true" aria-label="Paste crash log">
+    <div class="modal-box">
+      <h2>Paste your crash log</h2>
+      <textarea id="paste-area" rows="14" placeholder="Paste stack trace, log output, thread dump…"></textarea>
+      <div class="modal-actions">
+        <button id="paste-cancel" class="btn btn-ghost">Cancel</button>
+        <button id="paste-submit" class="btn btn-summon">Summon Ghost ☠</button>
+      </div>
+      <div id="paste-error" class="board-error" hidden></div>
+    </div>
+  </div>
+
+  <!-- ══ SÉANCE SCREEN ═══════════════════════════════════════════════════ -->
+  <div id="screen-seance" class="screen" hidden>
+    <div class="seance-layout">
+
+      <!-- Left panel: CRT terminal -->
+      <div class="crt-panel">
+        <img src="/assets/Haunted Brass CRT with Teal Mist.png" alt="CRT" class="crt-bg" />
+        <div class="crt-screen">
+          <div class="crt-header">
+            <span id="ghost-name-display" class="ghost-name">GHOST</span>
+            <span id="service-name-display" class="service-name">service</span>
+          </div>
+          <div id="terminal-output" class="terminal-output" role="log" aria-live="polite"></div>
+          <div class="terminal-input-row">
+            <span class="prompt">▶</span>
+            <input type="text" id="terminal-input" class="terminal-input" placeholder="type a command or ask the ghost…" autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Right panel: ghost + planchette -->
+      <div class="ghost-panel">
+        <img src="/assets/Lunging Neon Ectoplasm Ghost.png" alt="Ghost" class="ghost-img" id="ghost-img" />
+        <img src="/assets/Ornate Antique Ouija Planchette.png" alt="Planchette" class="planchette-img" id="planchette-img" />
+        <div id="ghost-speech" class="ghost-speech" hidden></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ LOADING OVERLAY ════════════════════════════════════════════════ -->
+  <div id="loading-overlay" class="loading-overlay" hidden>
+    <div class="loading-box">
+      <div class="candle-anim">🕯</div>
+      <p id="loading-text">Summoning the ghost…</p>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
