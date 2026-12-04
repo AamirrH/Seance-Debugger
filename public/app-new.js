@@ -42,6 +42,7 @@ const screenOuija    = document.getElementById("screen-ouija");
 const ouijaStage     = document.getElementById("ouija-stage");
 
 const screenTerminal   = document.getElementById("screen-terminal");
+const terminalMist     = document.getElementById("terminal-mist");
 const ghostNameDisplay = document.getElementById("ghost-name-display");
 const terminalOutput   = document.getElementById("terminal-output");
 const terminalInput    = document.getElementById("terminal-input");
@@ -49,17 +50,19 @@ const ghostImg         = document.getElementById("ghost-img");
 const portrait         = new GhostPortrait(ghostImg.parentElement);
 
 const transitionOverlay = document.getElementById("transition-overlay");
-let stopUploadSmoke;
+let stopSmoke;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // UTILITIES
 // ══════════════════════════════════════════════════════════════════════════════
 
 function showScreen(screen) {
-  stopUploadSmoke?.();
+  stopSmoke?.();
   [screenUpload, screenOuija, screenTerminal].forEach(s => s.style.display = "none");
   screen.style.display = "flex";
-  stopUploadSmoke = screen === screenUpload ? GhostFX.playDeskSmoke(uploadMist) : undefined;
+  stopSmoke = undefined;
+  if (screen === screenUpload) stopSmoke = GhostFX.playDeskSmoke(uploadMist);
+  if (screen === screenTerminal) stopSmoke = GhostFX.playCrtSmoke(terminalMist);
 }
 
 function showUploadError(msg) { uploadError.textContent = msg; uploadError.hidden = false; }
