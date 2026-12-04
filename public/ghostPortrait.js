@@ -14,6 +14,17 @@ const PORTRAIT_SHEETS = new Map([
     ],
     eyeHeight: 282,
   }],
+  ["wendigo", {
+    columns: [0, 699, 1366, 2048],
+    rows: [[0, 632], [686, 1305], [1358, 1975]],
+    eyes: [
+      [376, 291], [1029, 295], [1695, 292],
+      [375, 958], [1032, 959], [1697, 960],
+      [374, 1623], [1034, 1623], [1693, 1623],
+    ],
+    eyeHeight: 302,
+    featherEdges: true,
+  }],
 ]);
 
 function loadPortraitImage(src) {
@@ -22,7 +33,7 @@ function loadPortraitImage(src) {
   return image.decode().then(() => image, () => null);
 }
 
-async function loadPortraitSheet(folder, { columns, rows, eyes, eyeHeight }) {
+async function loadPortraitSheet(folder, { columns, rows, eyes, eyeHeight, featherEdges }) {
   const sheet = await loadPortraitImage(`/assets/${folder}/sprite-sheet.png`);
   if (!sheet) return null;
 
@@ -39,8 +50,24 @@ async function loadPortraitSheet(folder, { columns, rows, eyes, eyeHeight }) {
     canvas.height = 700;
     const ctx = canvas.getContext("2d");
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const x = 400 - eyeX + left;
     const y = eyeHeight - eyeY + top;
-    ctx.drawImage(sheet, left, top, width, height, 400 - eyeX + left, y, width, height);
+    ctx.drawImage(sheet, left, top, width, height, x, y, width, height);
+    if (featherEdges) {
+      // Dissolve the sheet's straight edges into the CRT mist.
+      const sides = ctx.createLinearGradient(x, 0, x + width, 0);
+      sides.addColorStop(0, "black");
+      sides.addColorStop(48 / width, "transparent");
+      sides.addColorStop(1 - 48 / width, "transparent");
+      sides.addColorStop(1, "black");
+      ctx.fillStyle = sides;
+      ctx.fillRect(x, y, width, height);
+      const crown = ctx.createLinearGradient(0, y, 0, y + 24);
+      crown.addColorStop(0, "black");
+      crown.addColorStop(1, "transparent");
+      ctx.fillStyle = crown;
+      ctx.fillRect(x, y, width, 24);
+    }
     const hem = y + height;
     const mist = ctx.createLinearGradient(0, hem - 168, 0, hem);
     mist.addColorStop(0, "transparent");

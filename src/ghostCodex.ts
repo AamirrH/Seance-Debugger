@@ -24,7 +24,7 @@ const RULES: readonly CodexRule[] = [
   { id: "application.type-mismatch", error: "Type Mismatch", ghostName: "Doppeltype", inspiration: "Doppelgänger", signature: /\btype mismatch\b|\bClassCastException\b|\bTypeError\b(?!.*(?:undefined|null))/i },
   { id: "application.index-out-of-bounds", error: "Index Out of Bounds", ghostName: "Indexwraith", inspiration: "Wraith", signature: /IndexOutOfBounds|\b(?:index\b.*out of (?:bounds|range)|IndexError)\b/i },
   { id: "application.stack-overflow", error: "Stack Overflow", ghostName: "Stackgeist", inspiration: "Poltergeist", signature: /StackOverflowError|\b(?:stack overflow|maximum (?:call stack size|recursion depth) exceeded)\b/i },
-  { id: "application.out-of-memory", error: "Out of Memory", ghostName: "Memnigo", inspiration: "Wendigo", signature: /OutOfMemory|OOMKilled|\b(?:out of memory|MemoryError|heap limit|java heap space|cannot allocate memory)\b/i },
+  { id: "application.out-of-memory", error: "Out of Memory", ghostName: "Memnigo", portrait: "wendigo", inspiration: "Wendigo", signature: /OutOfMemory|OOMKilled|\b(?:out of memory|MemoryError|heap limit|java heap space|cannot allocate memory)\b/i },
   { id: "application.memory-leak", error: "Memory Leak", ghostName: "Leakubus", inspiration: "Incubus", signature: /(?<!\bno )\b(?:memory leak|LeakSanitizer)\b/i },
   { id: "application.unhandled-exception", error: "Unhandled Exception", ghostName: "Exorcistion", inspiration: "Exorcism", signature: /\b(?:unhandled exception|uncaught exception|unhandled promise rejection)\b/i },
   { id: "application.assertion-failure", error: "Assertion Failure", ghostName: "Assertak", inspiration: "Rakshasa", signature: /\bassertion (?:failure|failed)\b|AssertionError/i },
@@ -35,7 +35,7 @@ const RULES: readonly CodexRule[] = [
   { id: "database.duplicate-key", error: "Duplicate Key", ghostName: "Doppelkey", inspiration: "Doppelgänger", signature: /\b(?:duplicate (?:key|entry)|E11000|SQLSTATE\s*23505)\b/i },
   { id: "database.constraint-violation", error: "Constraint Violation", ghostName: "Constrak", inspiration: "Rakshasa", signature: /\b(?:constraint (?:violation|failed)|violates .*constraint)\b|ConstraintViolationException/i },
   { id: "database.deadlock", error: "Deadlock", ghostName: "Deadlockgeist", inspiration: "Poltergeist", signature: /\bdeadlock\b/i },
-  { id: "database.disk-full", error: "Disk Full", ghostName: "Diskendigo", inspiration: "Wendigo", signature: /\b(?:disk(?: is)? full|database or disk is full|no space left on device|ENOSPC)\b/i },
+  { id: "database.disk-full", error: "Disk Full", ghostName: "Diskendigo", portrait: "wendigo", inspiration: "Wendigo", signature: /\b(?:disk(?: is)? full|database or disk is full|no space left on device|ENOSPC)\b/i },
   { id: "database.data-corruption", error: "Data Corruption", ghostName: "Corruptichor", inspiration: "Ichor", signature: /\b(?:data corruption|database disk image is malformed|corrupt(?:ed)? (?:database|data|page))\b/i },
   { id: "database.query-timeout", error: "Query Timeout", ghostName: "Querylich", inspiration: "Lich", signature: /\b(?:query time[ -]?out|statement timeout|query timed out|canceling statement due to statement timeout)\b/i },
 
@@ -83,7 +83,7 @@ const RULES: readonly CodexRule[] = [
   { id: "infrastructure.image-pull-failed", error: "Image Pull Failed", ghostName: "Imagewraith", inspiration: "Wraith", signature: /\b(?:image pull failed|failed to pull image|ImagePullBackOff|ErrImagePull)\b/i },
   { id: "infrastructure.missing-configuration", error: "Missing Configuration", ghostName: "Configchangeling", inspiration: "Changeling", signature: /\b(?:missing (?:configuration|config file|required env(?:ironment)? variable)|configuration file not found)\b/i },
   { id: "infrastructure.permission-denied", error: "Permission Denied", ghostName: "Accessoni", inspiration: "Oni", signature: /\b(?:permission denied|EACCES|EPERM)\b/i },
-  { id: "infrastructure.disk-space-exhaustion", error: "Disk Space Exhaustion", ghostName: "Diskwendigo", inspiration: "Wendigo", signature: /\b(?:disk space exhaustion|disk(?: is)? full|no space left on device|ENOSPC|ephemeral storage exhausted)\b/i },
+  { id: "infrastructure.disk-space-exhaustion", error: "Disk Space Exhaustion", ghostName: "Diskwendigo", portrait: "wendigo", inspiration: "Wendigo", signature: /\b(?:disk space exhaustion|disk(?: is)? full|no space left on device|ENOSPC|ephemeral storage exhausted)\b/i },
   { id: "infrastructure.file-descriptor-exhaustion", error: "File Descriptor Exhaustion", ghostName: "Filepoltergeist", inspiration: "Poltergeist", signature: /\b(?:file descriptor exhaustion|too many open files|EMFILE|ENFILE)\b/i },
   { id: "infrastructure.version-incompatibility", error: "Version Incompatibility", ghostName: "Versiondoppel", inspiration: "Doppelgänger", signature: /\b(?:version incompatibility|incompatible (?:version|runtime)|unsupported (?:class file|protocol) version|UnsupportedClassVersionError)\b/i },
 ];
