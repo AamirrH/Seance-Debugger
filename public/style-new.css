@@ -515,6 +515,18 @@ html, body {
 /* Remove the old .terminal-bg img — no longer needed */
 .terminal-bg { display: none; }
 
+.terminal-mist {
+  position: absolute;
+  left: 47%;
+  top: 12%;
+  width: 48%;
+  height: 80%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.56;
+  mask-image: linear-gradient(to right, transparent, #000 23%, #000 76%, transparent);
+}
+
 .terminal-layout {
   position: absolute;
   inset: 8% 5%;
@@ -771,6 +783,13 @@ html, body {
    ═══════════════════════════════════════════════════════════════════════════ */
 
 @media (max-width: 768px) {
+  .terminal-mist {
+    left: 5%;
+    top: 61%;
+    width: 90%;
+    height: 30%;
+  }
+
   .terminal-layout {
     flex-direction: column;
     gap: 1rem;

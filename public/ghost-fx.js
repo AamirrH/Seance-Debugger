@@ -129,6 +129,14 @@
     { phase: 0.91, duration: 11.6, y: 0.99, width: 0.45, height: 0.14, alpha: 0.72, direction: -1 },
   ];
 
+  const CRT_SMOKE_STREAMS = [
+    { phase: 0.39, duration: 21, y: 0.32, width: 0.61, height: 0.23, alpha: 0.39, direction: 1 },
+    { phase: 0.67, duration: 18, y: 0.56, width: 0.74, height: 0.25, alpha: 0.48, direction: -1 },
+    { phase: 0.32, duration: 14, y: 0.76, width: 0.79, height: 0.24, alpha: 0.66, direction: 1 },
+    { phase: 0.19, duration: 17, y: 0.90, width: 0.88, height: 0.19, alpha: 0.74, direction: -1 },
+    { phase: 0.73, duration: 17, y: 0.90, width: 0.88, height: 0.19, alpha: 0.74, direction: -1 },
+  ];
+
   function createSmokeTexture() {
     const texture = document.createElement("canvas");
     texture.width = 384;
@@ -190,9 +198,9 @@
     return texture;
   }
 
-  function drawSmoke(ctx, W, H, texture, time) {
+  function drawSmoke(ctx, W, H, texture, time, streams = SMOKE_STREAMS) {
     ctx.save();
-    for (const stream of SMOKE_STREAMS) {
+    for (const stream of streams) {
       const progress = (time / stream.duration + stream.phase) % 1;
       const x = 0.5 + (progress - 0.5) * 1.58 * stream.direction;
       const y = stream.y - Math.sin(Math.PI * progress) * 0.021;
@@ -209,10 +217,10 @@
     ctx.restore();
   }
 
-  function playDeskSmoke(canvas) {
+  function playSmoke(canvas, streams, heightScale = 1) {
     const ctx = canvas.getContext("2d");
     const { width, height } = canvas;
-    const fullHeight = height * 4;
+    const fullHeight = height * heightScale;
     const smoke = (smokeTexture ??= createSmokeTexture());
     const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
     let frame;
@@ -221,7 +229,7 @@
       ctx.clearRect(0, 0, width, height);
       ctx.save();
       ctx.translate(0, height - fullHeight);
-      drawSmoke(ctx, width, fullHeight, smoke, time);
+      drawSmoke(ctx, width, fullHeight, smoke, time, streams);
       ctx.restore();
     }
 
@@ -244,6 +252,9 @@
       motionPreference.removeEventListener("change", updateMotion);
     };
   }
+
+  function playDeskSmoke(canvas) { return playSmoke(canvas, SMOKE_STREAMS, 4); }
+  function playCrtSmoke(canvas) { return playSmoke(canvas, CRT_SMOKE_STREAMS); }
 
   function drawCandles(ctx, W, H, texture, time) {
     ctx.save();
@@ -470,5 +481,5 @@
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
-  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke };
+  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke, playCrtSmoke };
 })();
