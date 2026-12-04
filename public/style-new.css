@@ -221,6 +221,22 @@ html, body {
   color: var(--ink-red);
 }
 
+.upload-ambience-toggle {
+  min-height: 1.75rem;
+  padding: 0 0.45rem;
+  border: 1px solid #896039;
+  border-radius: 2px;
+  background: #f5e3be;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.upload-ambience-toggle:hover,
+.upload-ambience-toggle[aria-pressed="true"] {
+  color: var(--ink-red);
+}
+
 .upload-content :focus-visible {
   outline: 2px solid var(--ink-red);
   outline-offset: 3px;

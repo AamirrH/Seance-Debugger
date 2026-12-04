@@ -47,6 +47,9 @@
         <button type="button" id="summon-btn" class="btn-summon">Summon</button>
 
         <nav id="sample-links" class="sample-links" aria-label="Sample crashes"></nav>
+        <button type="button" id="upload-ambience-toggle" class="upload-ambience-toggle" aria-pressed="false">
+          Ambience <span id="upload-ambience-status" aria-hidden="true">off</span>
+        </button>
 
         <div class="upload-status">
           <div id="upload-error" class="error-message" role="alert" hidden></div>
@@ -55,6 +58,8 @@
       </div>
     </div>
     <div id="upload-blackout" aria-hidden="true"></div>
+    <!-- "Eerie Ambience" by Bradovic (CC0): https://freesound.org/people/Bradovic/sounds/171992/ -->
+    <audio id="upload-ambience" src="/assets/eerie-ambience.mp3" preload="none" loop></audio>
   </div>
 
   <!-- ══════════════════════════════════════════════════════════════════════
