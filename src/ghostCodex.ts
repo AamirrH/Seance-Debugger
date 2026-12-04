@@ -15,6 +15,7 @@ interface CodexRule {
   error: string;
   ghostName: string;
   inspiration: string;
+  spiritType?: string;
   portrait?: string;
   signature: RegExp;
 }
@@ -26,17 +27,17 @@ const RULES: readonly CodexRule[] = [
   { id: "application.stack-overflow", error: "Stack Overflow", ghostName: "Stackgeist", portrait: "poltergeist", inspiration: "Poltergeist", signature: /StackOverflowError|\b(?:stack overflow|maximum (?:call stack size|recursion depth) exceeded)\b/i },
   { id: "application.out-of-memory", error: "Out of Memory", ghostName: "Memnigo", portrait: "wendigo", inspiration: "Wendigo", signature: /OutOfMemory|OOMKilled|\b(?:out of memory|MemoryError|heap limit|java heap space|cannot allocate memory)\b/i },
   { id: "application.memory-leak", error: "Memory Leak", ghostName: "Leakubus", inspiration: "Incubus", signature: /(?<!\bno )\b(?:memory leak|LeakSanitizer)\b/i },
-  { id: "application.unhandled-exception", error: "Unhandled Exception", ghostName: "Exorcistion", inspiration: "Exorcism", signature: /\b(?:unhandled exception|uncaught exception|unhandled promise rejection)\b/i },
+  { id: "application.unhandled-exception", error: "Unhandled Exception", ghostName: "Exorcistion", inspiration: "Exorcism", spiritType: "Exorcism spirit", signature: /\b(?:unhandled exception|uncaught exception|unhandled promise rejection)\b/i },
   { id: "application.assertion-failure", error: "Assertion Failure", ghostName: "Assertak", inspiration: "Rakshasa", signature: /\bassertion (?:failure|failed)\b|AssertionError/i },
 
-  { id: "database.connection-refused", error: "Connection Refused", ghostName: "Portcullis", inspiration: "Gothic folklore imagery", signature: /\b(?:connection refused|ECONNREFUSED)\b/i },
+  { id: "database.connection-refused", error: "Connection Refused", ghostName: "Portcullis", inspiration: "Gothic folklore imagery", spiritType: "Gate spirit", signature: /\b(?:connection refused|ECONNREFUSED)\b/i },
   { id: "database.connection-timeout", error: "Connection Timeout", ghostName: "Portbanshee", portrait: "banshee", inspiration: "Banshee", signature: /\b(?:connect(?:ion)? timed?[ -]?out|ETIMEDOUT)\b/i },
   { id: "database.authentication-failed", error: "Authentication Failed", ghostName: "Authdjinn", inspiration: "Djinn", signature: /\b(?:authentication failed|login failed|access denied for user|password authentication failed)\b/i },
   { id: "database.duplicate-key", error: "Duplicate Key", ghostName: "Doppelkey", inspiration: "Doppelgänger", signature: /\b(?:duplicate (?:key|entry)|E11000|SQLSTATE\s*23505)\b/i },
   { id: "database.constraint-violation", error: "Constraint Violation", ghostName: "Constrak", inspiration: "Rakshasa", signature: /\b(?:constraint (?:violation|failed)|violates .*constraint)\b|ConstraintViolationException/i },
   { id: "database.deadlock", error: "Deadlock", ghostName: "Deadlockgeist", portrait: "poltergeist", inspiration: "Poltergeist", signature: /\bdeadlock\b/i },
   { id: "database.disk-full", error: "Disk Full", ghostName: "Diskendigo", portrait: "wendigo", inspiration: "Wendigo", signature: /\b(?:disk(?: is)? full|database or disk is full|no space left on device|ENOSPC)\b/i },
-  { id: "database.data-corruption", error: "Data Corruption", ghostName: "Corruptichor", inspiration: "Ichor", signature: /\b(?:data corruption|database disk image is malformed|corrupt(?:ed)? (?:database|data|page))\b/i },
+  { id: "database.data-corruption", error: "Data Corruption", ghostName: "Corruptichor", inspiration: "Ichor", spiritType: "Ichor spirit", signature: /\b(?:data corruption|database disk image is malformed|corrupt(?:ed)? (?:database|data|page))\b/i },
   { id: "database.query-timeout", error: "Query Timeout", ghostName: "Querylich", inspiration: "Lich", signature: /\b(?:query time[ -]?out|statement timeout|query timed out|canceling statement due to statement timeout)\b/i },
 
   { id: "network.dns-resolution-failure", error: "DNS Resolution Failure", ghostName: "Namespectre", inspiration: "Spectre", signature: /\b(?:DNS (?:resolution|lookup) fail(?:ed|ure)|ENOTFOUND|EAI_AGAIN|NXDOMAIN|temporary failure in name resolution)\b/i },
@@ -49,7 +50,7 @@ const RULES: readonly CodexRule[] = [
 
   { id: "http.400", error: "400 Bad Request", ghostName: "Requesthag", inspiration: "Hag", signature: /\bbad request\b/i },
   { id: "http.401", error: "401 Unauthorized", ghostName: "Authvamp", inspiration: "Vampire", signature: /\b401[ :–-]+unauthorized\b/i },
-  { id: "http.403", error: "403 Forbidden", ghostName: "Forbiden", portrait: "banshee", inspiration: "Banshee-inspired", signature: /\b403[ :–-]+forbidden\b/i },
+  { id: "http.403", error: "403 Forbidden", ghostName: "Forbiden", portrait: "banshee", inspiration: "Banshee-inspired", spiritType: "Banshee", signature: /\b403[ :–-]+forbidden\b/i },
   { id: "http.404", error: "404 Not Found", ghostName: "Lostwight", inspiration: "Wight", signature: /\b404[ :–-]+not found\b/i },
   { id: "http.409", error: "409 Conflict", ghostName: "Conflictgeist", portrait: "poltergeist", inspiration: "Poltergeist", signature: /\b409[ :–-]+conflict\b/i },
   { id: "http.413", error: "413 Payload Too Large", ghostName: "Payloadgorgon", inspiration: "Gorgon", signature: /\b(?:payload too large|request entity too large)\b/i },
@@ -61,7 +62,7 @@ const RULES: readonly CodexRule[] = [
 
   { id: "performance.high-cpu", error: "High CPU Utilization", ghostName: "Cpulich", inspiration: "Lich", signature: /\b(?:high cpu (?:utili[sz]ation|usage)|cpu (?:usage|utili[sz]ation) (?:is )?(?:high|critical|saturated))\b/i },
   { id: "performance.memory-leak", error: "Memory Leak", ghostName: "Memvampire", inspiration: "Vampire", signature: /(?<!\bno )\b(?:memory leak|LeakSanitizer)\b/i },
-  { id: "performance.thread-pool-exhaustion", error: "Thread Pool Exhaustion", ghostName: "Threadweaver", inspiration: "Fate-weaving folklore", signature: /\bthread\s?pool\b.*\b(?:exhaust\w*|saturat\w*|full)\b/i },
+  { id: "performance.thread-pool-exhaustion", error: "Thread Pool Exhaustion", ghostName: "Threadweaver", inspiration: "Fate-weaving folklore", spiritType: "Fate-weaving spirit", signature: /\bthread\s?pool\b.*\b(?:exhaust\w*|saturat\w*|full)\b/i },
   { id: "performance.connection-pool-exhaustion", error: "Connection Pool Exhaustion", ghostName: "Pooltergeist", portrait: "poltergeist", inspiration: "Poltergeist", signature: /\b(?:connection pool|hikaripool)\b.*\b(?:exhaust\w*|saturat\w*|unavailable|full)\b|\b(?:pool (?:is )?saturated.*connection|timeout waiting for (?:an? )?(?:idle )?connection from pool)\b/i },
   { id: "performance.request-timeout", error: "Request Timeout", ghostName: "Requestraith", inspiration: "Wraith", signature: /\brequest (?:time[ -]?out|timed out|deadline exceeded)\b/i },
   { id: "performance.excessive-garbage-collection", error: "Excessive Garbage Collection", ghostName: "Heapgorgon", inspiration: "Gorgon", signature: /\b(?:excessive (?:garbage collection|gc)|gc overhead limit exceeded|frequent full gc)\b/i },
@@ -94,6 +95,7 @@ export interface CodexIdentity {
   error: string;
   ghostName: string;
   inspiration: string;
+  spiritType: string;
   portrait?: string;
 }
 
@@ -109,9 +111,10 @@ export interface GhostClassification {
 export const GHOST_CODEX: readonly (CodexIdentity & { signature: RegExp })[] = RULES.map(rule => ({
   ...rule,
   category: CATEGORIES[rule.id.split(".")[0] as Category],
+  spiritType: rule.spiritType ?? rule.inspiration,
 }));
 
 export function codexError(entry: typeof GHOST_CODEX[number], lines: number[]): ClassifiedError {
-  const { id, category, error, ghostName, inspiration, portrait } = entry;
-  return { id, category, error, ghostName, inspiration, portrait, lines };
+  const { id, category, error, ghostName, inspiration, spiritType, portrait } = entry;
+  return { id, category, error, ghostName, inspiration, spiritType, portrait, lines };
 }
