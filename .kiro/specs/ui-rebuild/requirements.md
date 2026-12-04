@@ -23,7 +23,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - `upload.png` covers the viewport. Keep the title, subtitle, **Lay your logs here** drop zone, file chooser, paste textarea, **Summon** button, and three sample links inside the parchment.
 - WHILE the upload screen is visible, THE SYSTEM SHALL carry distinct green wisps sideways across the foot of the image, flicker warm amber light over the four painted flames, and gently sway the quill feather around its join with the shaft. Keep the parchment and controls clear.
 - On successful submit to `POST /api/seance`, the candles gutter and the screen fades to black before opening Screen 2.
-- Loop the upload ambience at a moderate background level as soon as the browser allows audio. Fade it out on departure before the planchette moves.
+- Loop the upload ambience at a moderate background level as soon as the browser allows audio. Resume it when returning to the upload screen or restoring it from browser history. Fade it out on departure before the planchette moves.
 - WHEN reduced motion is enabled, THE SYSTEM SHALL hold the smoke, candlelight, and quill still and open Screen 2 without the gutter and fade.
 - On error, stays on Screen 1 and shows the message.
 

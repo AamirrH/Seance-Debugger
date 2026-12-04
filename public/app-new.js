@@ -64,7 +64,7 @@ function showScreen(screen) {
   stopSmoke = undefined;
   if (screen === screenUpload) {
     stopSmoke = GhostFX.playDeskSmoke(uploadMist);
-    void uploadAmbience.play();
+    resumeUploadAmbience();
   } else {
     uploadAmbience.stop();
   }
@@ -92,14 +92,23 @@ function escapeHtml(str) {
 // SCREEN 1: UPLOAD
 // ══════════════════════════════════════════════════════════════════════════════
 
+function resumeUploadAmbience() {
+  if (document.hidden || screenUpload.style.display !== "flex" || screenUpload.classList.contains("upload-departing")) return;
+  void uploadAmbience.play();
+}
+
 function startAmbienceOnInteraction(event) {
   if (!event.isTrusted || navigator.userActivation?.isActive === false) return;
-  if (screenUpload.classList.contains("upload-departing")) return;
-  void uploadAmbience.play();
+  resumeUploadAmbience();
 }
 
 screenUpload.addEventListener("click", startAmbienceOnInteraction);
 screenUpload.addEventListener("keydown", startAmbienceOnInteraction);
+document.addEventListener("visibilitychange", resumeUploadAmbience);
+window.addEventListener("pageshow", event => {
+  if (event.persisted) resumeUploadAmbience();
+});
+window.addEventListener("pagehide", () => uploadAmbience.stop());
 
 dropZone.addEventListener("click", () => fileInput.click());
 dropZone.addEventListener("dragover", e => {
