@@ -527,33 +527,23 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: clamp(0.75rem, 1.2vw, 0.9rem);
+  font-variant-ligatures: none;
+  line-height: 1.6;
 }
 
 .terminal-header {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--teal-dim);
-}
-
-.ghost-name-display {
-  font-family: var(--font-mono);
-  font-size: clamp(1.2rem, 2.5vw, 1.8rem);
   color: var(--amber);
-  letter-spacing: 0.15em;
-}
-
-.service-name-display {
-  font-size: 0.75rem;
-  color: var(--teal-dim);
+  font-size: 1.25em;
+  font-weight: 500;
 }
 
 .terminal-output {
   flex: 1;
   overflow-y: auto;
-  font-size: clamp(0.7rem, 1.2vw, 0.85rem);
-  line-height: 1.6;
   padding-right: 0.5rem;
   scrollbar-width: thin;
   scrollbar-color: var(--teal-dim) transparent;
@@ -632,13 +622,12 @@ html, body {
   border: none;
   outline: none;
   color: var(--teal);
-  font-family: var(--font-mono);
-  font-size: clamp(0.75rem, 1.2vw, 0.9rem);
+  font: inherit;
   caret-color: var(--ghost-green);
 }
 
 .terminal-input::placeholder {
-  color: var(--dim);
+  color: var(--teal-dim);
 }
 
 /* Ghost column — no transform, opacity, or filter that would isolate the stacking context */

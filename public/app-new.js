@@ -47,7 +47,6 @@ const ouijaStage     = document.getElementById("ouija-stage");
 
 const screenTerminal   = document.getElementById("screen-terminal");
 const ghostNameDisplay = document.getElementById("ghost-name-display");
-const serviceDisplay   = document.getElementById("service-name-display");
 const terminalOutput   = document.getElementById("terminal-output");
 const terminalInput    = document.getElementById("terminal-input");
 const ghostImg         = document.getElementById("ghost-img");
@@ -266,7 +265,6 @@ async function transitionToTerminal() {
 
   // Set up terminal screen while hidden
   ghostNameDisplay.textContent = state.ghostName   || "";
-  serviceDisplay.textContent   = state.serviceName || "";
 
   await portraitReady;
   if (!portrait.animated) {
@@ -303,7 +301,7 @@ async function transitionToTerminal() {
 // ══════════════════════════════════════════════════════════════════════════════
 
 function showCodexSummary() {
-  printSystem(`${state.ghostName} speaks for ${state.serviceName}.`);
+  printSystem("Contact established.");
   const classification = state.classification;
   if (!classification) return;
   if (!classification.errors.length) {
@@ -313,7 +311,7 @@ function showCodexSummary() {
   const primaryLabel = classification.source === "deterministic" ? "Log pattern match" : "Codex match";
   classification.errors.forEach(({ category, error, lines }, index) => {
     const label = index === 0 ? primaryLabel : "Also detected";
-    printSystem(`${label} — ${category} / ${error} ${lines.map(line => `[L${line}]`).join(" ")}`);
+    printSystem(`${label} - ${category} / ${error} ${lines.map(line => `[L${line}]`).join(" ")}`);
   });
 }
 

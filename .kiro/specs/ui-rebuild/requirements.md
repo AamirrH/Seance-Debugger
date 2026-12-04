@@ -51,7 +51,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 ## Screen 3: CRT terminal (`#screen-terminal`)
 - Terminal stage is `position:fixed; inset:0` with `background-image: url(terminal.png); background-size: 100% 100%`. No letterboxing.
 - Layout: flex row inside the stage.
-  - **Text column** (flex 60%): header (ghost name + service name), scrollable output `div`, fixed input row at bottom.
+  - **Text column** (flex 60%): ghost-name header, scrollable output `div`, fixed input row at bottom. Use IBM Plex Mono across the header, output, and prompt, with a shared size for input and output.
   - **Ghost column** (flex 35%): ghost `<img>` fills ~75% of stage height, vertically centred.
 - The portrait appears when the terminal prints the summoned ghost's greeting. The green `GhostFX.cutGhost()` image is the fallback for a missing body or idle frame.
 - Display the summoned ghost, its primary classification, and any secondary errors with their evidence lines before the analysis.
