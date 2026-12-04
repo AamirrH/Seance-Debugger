@@ -145,7 +145,7 @@ async function startSeance(text) {
     state.ghostName   = data.ghostName;
     portraitReady = portrait.prepare(data.classification?.errors[0]?.portrait);
 
-    await transitionToOuija();
+    await transitionToOuija(data.classification);
   } catch (err) {
     setLoadingText(false);
     showUploadError("Connection failed: " + err.message);
@@ -198,7 +198,7 @@ async function loadSample(id) {
 // SCREEN 2: OUIJA — delegated to GhostFX.spell()
 // ══════════════════════════════════════════════════════════════════════════════
 
-async function transitionToOuija() {
+async function transitionToOuija(classification) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reducedMotion) {
     screenUpload.classList.add("upload-departing");
@@ -225,14 +225,14 @@ async function transitionToOuija() {
   // Run the full Ouija animation; GhostFX mounts/unmounts its own DOM
   await GhostFX.spell(ouijaStage, state.ghostName || "GHOST");
 
-  await transitionToTerminal();
+  await transitionToTerminal(classification);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TRANSITION: OUIJA → TERMINAL  (candle flicker + CRT power-on)
 // ══════════════════════════════════════════════════════════════════════════════
 
-async function transitionToTerminal() {
+async function transitionToTerminal(classification) {
   // Fade to black
   transitionOverlay.hidden           = false;
   transitionOverlay.style.transition = "opacity 0.5s ease";
@@ -266,8 +266,24 @@ async function transitionToTerminal() {
   transitionOverlay.style.clipPath   = "";
   transitionOverlay.style.opacity    = "1";
 
-  terminalInput.focus();
+  printContactStatus(classification);
   portrait.show();
+  terminalInput.focus();
+}
+
+function printContactStatus(classification) {
+  printSystem("Contact established.");
+  const errors = classification?.errors ?? [];
+  if (errors.length === 0) {
+    printSystem("The logs had no supported Codex match.");
+  }
+  const primaryLabel = classification?.source === "deterministic" ? "Log pattern match" : "Codex match";
+  errors.forEach(({ category, error, lines }, index) => {
+    const label = index === 0 ? primaryLabel : "Also detected";
+    const citations = lines.map(line => `[L${line}]`).join(" ");
+    printSystem(`${label} - ${category} / ${error} ${citations}`.trimEnd());
+  });
+  printSystem("Retrieving memories... ready.");
 }
 
 // ══════════════════════════════════════════════════════════════════════════════

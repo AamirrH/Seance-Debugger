@@ -36,7 +36,7 @@ inclusion: always
 ## Screen 3 — CRT Terminal
 - Terminal stage: `position:fixed; inset:0`; `background-size: 100% 100%` (CRT image covers full window, no letterboxing).
 - Text column: left 60%, scrollable `<div>`, input fixed at bottom.
-- Begin with an empty transcript. The ghost responds after the user submits input.
+- Begin with contact status, Codex matches with citations, and a readiness line. The ghost responds after the user submits input.
 - Ghost column: right 35%, ghost `<img>` fills ~75% of stage height, vertically centred.
 - Ghost image: `mix-blend-mode: screen`; no `filter`, no `box-shadow`, no background colour.
 - No parent of the ghost `<img>` may set `transform`, `opacity`, `filter`, or non-auto `z-index` — these create isolated stacking contexts that break `mix-blend-mode: screen`.

@@ -59,7 +59,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - The planchette never appears on this screen.
 
 ## On-demand chat
-- Open the terminal with an empty transcript. Request a reply only when the user submits input.
+- Open the terminal with local contact, Codex evidence, and readiness messages. Request a ghost reply only when the user submits input.
 - `autopsy` displays the parsed crash evidence on request. If a chat request fails, show available evidence for that session.
 
 ## Terminal commands
