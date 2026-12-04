@@ -55,7 +55,8 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - The portrait appears when the terminal opens. The green `GhostFX.cutGhost()` image is the fallback for a missing body or idle frame.
 - Green wisps glide sideways behind the CRT portrait and stay within the glass. Reduced motion holds the wisps still.
 - Animated bodies use two registered frames with state-specific crossfades and screen blending. The portrait reacts to input, response latency, typed text, and mood. Reduced motion disables portrait float, glitch, and shake.
-- Banshee, Wendigo, and Poltergeist share the sprite-sheet loader in `public/ghostPortrait.js`. Each sheet registers its poses to a common eye position and fades the lower edge into the CRT mist. The primary Codex error selects the name and body.
+- Banshee, Wendigo, Poltergeist, and Wraith share the sprite-sheet loader in `public/ghostPortrait.js`. Each sheet registers its poses to a common eye position and fades the lower edge into the CRT mist.
+- The primary Codex error selects the name and any dedicated body. Use the Wraith body for other Codex identities and unclassified crashes.
 - To add a body, put aligned PNGs in `public/assets/<portrait>/` and set `portrait: "<portrait>"` on the relevant entries in `src/ghostCodex.ts`. Supply `idle.png`, `blink.png`, `listening.png`, `thinking.png`, `speakA.png`, `speakB.png`, `wail.png`, `sad.png`, and `confused.png`. Missing reaction frames use `idle.png`.
 - The planchette never appears on this screen.
 

@@ -60,7 +60,7 @@ export async function askGhost(question: string, session: SeanceSession, isAnaly
     ...classified.slice(1).flatMap(entry => entry.lines),
   ]);
   const available = new Set(context.map(line => line.lineNo));
-  const spiritType = primary?.spiritType ?? "Ghost";
+  const spiritType = primary?.spiritType ?? "Wraith";
   const origin = primary
     ? ` You were summoned by the primary error: ${primary.error} (${primary.category}).`
     : "";

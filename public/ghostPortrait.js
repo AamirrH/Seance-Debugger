@@ -36,6 +36,17 @@ const PORTRAIT_SHEETS = new Map([
     eyeHeight: 345,
     featherEdges: true,
   }],
+  ["wraith", {
+    columns: [0, 682, 1356, 2048],
+    rows: [[0, 637], [686, 1314], [1360, 1975]],
+    eyes: [
+      [354, 181], [1027, 182], [1709, 182],
+      [356, 848], [1029, 846], [1706, 844],
+      [359, 1503], [1029, 1510], [1708, 1511],
+    ],
+    eyeHeight: 216,
+    featherEdges: true,
+  }],
 ]);
 
 function loadPortraitImage(src) {
@@ -105,7 +116,7 @@ class GhostPortrait {
     this.sheetFrames = new Map();
   }
 
-  async prepare(folder) {
+  async prepare(folder = "wraith") {
     this.hide();
     this.frames = {};
     if (!/^[a-z0-9-]+$/.test(folder || "")) return;
