@@ -24,6 +24,7 @@ let state = {
 
 let analysisFetchPromise = null;
 let seancePending = false;
+let portraitReady, analysisRendering;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DOM REFS
@@ -50,6 +51,7 @@ const serviceDisplay   = document.getElementById("service-name-display");
 const terminalOutput   = document.getElementById("terminal-output");
 const terminalInput    = document.getElementById("terminal-input");
 const ghostImg         = document.getElementById("ghost-img");
+const portrait         = new GhostPortrait(ghostImg.parentElement);
 
 const transitionOverlay = document.getElementById("transition-overlay");
 let stopUploadSmoke;
@@ -149,6 +151,7 @@ async function startSeance(text) {
     state.serviceName = data.serviceName;
     state.autopsy     = data.autopsy;
     state.classification = data.classification;
+    portraitReady = portrait.prepare(state.classification?.errors[0]?.portrait);
 
     // Start LLM fetch in parallel while Ouija plays
     prefetchAnalysis();
@@ -265,12 +268,9 @@ async function transitionToTerminal() {
   ghostNameDisplay.textContent = state.ghostName   || "";
   serviceDisplay.textContent   = state.serviceName || "";
 
-  // Set ghost image to cut version (transparent background)
-  try {
-    const cutSrc = await GhostFX.cutGhost();
-    ghostImg.src = cutSrc;
-  } catch {
-    // keep original src — won't have transparent bg but won't break
+  await portraitReady;
+  if (!portrait.animated) {
+    try { ghostImg.src = await GhostFX.cutGhost(); } catch { /* Keep the original fallback. */ }
   }
 
   showScreen(screenTerminal);
@@ -294,6 +294,7 @@ async function transitionToTerminal() {
 
   terminalInput.focus();
   showCodexSummary();
+  portrait.show();
   await showAnalysis();
 }
 
@@ -317,45 +318,64 @@ function showCodexSummary() {
 }
 
 async function showAnalysis() {
-  let data = null;
-  if (analysisFetchPromise) {
-    printSystem("Retrieving memories...");
-    data = await analysisFetchPromise;
-  }
-
-  if (data?.answer && !data.llmFailed) {
-    await typewriterPrint(data.answer, data.invalidCitations || []);
-  } else {
-    printSystem("Chat model unavailable. Showing the parsed evidence.");
-    showDeterministicAnalysis();
+  analysisRendering = true;
+  portrait.think();
+  try {
+    if (analysisFetchPromise) printSystem("Retrieving memories...");
+    const data = await analysisFetchPromise;
+    if (data?.answer && !data.llmFailed) {
+      await typewriterPrint(data.answer, data.invalidCitations || [], data.mood);
+    } else {
+      printSystem("Chat model unavailable. Showing the parsed evidence.");
+      await showDeterministicAnalysis();
+    }
+  } finally {
+    analysisRendering = false;
   }
 }
 
 function showDeterministicAnalysis() {
   const a = state.autopsy;
   if (!a) return;
-  printGhost("1. WHO I WAS");
-  printGhost(`   I was ${state.serviceName}.`);
-  printGhost("2. MY FINAL MOMENTS");
-  if (a.timeOfDeath) printGhost(`   I died at ${a.timeOfDeath}.`);
-  if (a.firstError)  printGhost(`   First error at [L${a.firstError.lineNo}]: ${a.firstError.message}`);
-  printGhost("3. WHAT KILLED ME");
-  printGhost(`   ${a.rootCause || "Unknown."}`);
-  printGhost("4. THE EVIDENCE");
-  for (const p of (a.patterns || [])) printGhost(`   ${p.pattern} at lines ${p.lines.join(", ")}`);
-  printGhost("5. HOW TO STOP IT HAPPENING AGAIN");
-  printGhost("   Reconnect the LLM for specific recommendations. Type 'retry'.");
-  printGhost("6. WHAT I CANNOT REMEMBER");
-  printGhost("   The LLM was unreachable.");
+  const lines = ["1. WHO I WAS", `   I was ${state.serviceName}.`, "2. MY FINAL MOMENTS"];
+  if (a.timeOfDeath) lines.push(`   I died at ${a.timeOfDeath}.`);
+  if (a.firstError) lines.push(`   First error at [L${a.firstError.lineNo}]: ${a.firstError.message}`);
+  lines.push("3. WHAT KILLED ME", `   ${a.rootCause || "Unknown."}`, "4. THE EVIDENCE");
+  for (const p of (a.patterns || [])) lines.push(`   ${p.pattern} at lines ${p.lines.join(", ")}`);
+  lines.push("5. HOW TO STOP IT HAPPENING AGAIN", "   Reconnect the LLM for specific recommendations. Type 'retry'.",
+    "6. WHAT I CANNOT REMEMBER", "   The LLM was unreachable.");
+  if (!portrait.animated) { lines.forEach(line => printGhost(line)); return; }
+  return typewriterPrint(lines.join("\n"), [], undefined, true);
 }
 
-async function typewriterPrint(text, invalidCitations) {
+async function typewriterPrint(text, invalidCitations, mood, parsedFallback = false) {
   const lines = text.split("\n");
-  for (const line of lines) {
-    printGhost(line, invalidCitations);
-    await sleep(16);
+  if (!portrait.animated) {
+    for (const line of lines) { printGhost(line, invalidCitations); await sleep(16); }
+    animateGhost("speaking");
+    return;
   }
-  animateGhost("speaking");
+  const missing = lines.findIndex(line => line.startsWith("6. WHAT I CANNOT REMEMBER"));
+  const hasMissing = missing >= 0 && lines.slice(missing + 1).some(line => line.trim());
+  const step = Math.max(1, Math.ceil(text.length / 550));
+  portrait.speak();
+  for (const [index, line] of lines.entries()) {
+    if (parsedFallback && /^\d\. /.test(line)) {
+      if (line.startsWith("3. WHAT KILLED ME")) portrait.react("angry");
+      else if (index === missing && hasMissing) portrait.react("confused");
+      else portrait.speak();
+    }
+    const body = printGhost("");
+    const characters = Array.from(line);
+    for (let i = step; i < characters.length + step; i += step) {
+      const visible = characters.slice(0, i);
+      body.innerHTML = formatText(escapeHtml(visible.join("")), invalidCitations);
+      terminalOutput.scrollTop = terminalOutput.scrollHeight;
+      portrait.letter(visible[visible.length - 1] || "");
+      await sleep(16);
+    }
+  }
+  portrait.finish(parsedFallback ? (hasMissing ? "confused" : "neutral") : mood);
 }
 
 // ── Output helpers ─────────────────────────────────────────────────────────────
@@ -376,9 +396,10 @@ function appendLine(prefixChar, prefixCls, text, bodyCls, inv = []) {
   row.appendChild(body);
   terminalOutput.appendChild(row);
   terminalOutput.scrollTop = terminalOutput.scrollHeight;
+  return body;
 }
 
-function printGhost(text, inv = []) { appendLine("",  "line-prefix-ghost",  text, "line-ghost",  inv); }
+function printGhost(text, inv = []) { return appendLine("",  "line-prefix-ghost",  text, "line-ghost",  inv); }
 function printUser(text)            { appendLine(">", "line-prefix-user",   text, "line-user");        }
 function printSystem(text)          { appendLine("*", "line-prefix-system", text, "line-system");      }
 function printError(text)           { appendLine("!", "line-prefix-system", text, "line-error");       }
@@ -405,8 +426,10 @@ function animateGhost(cls) {
 
 // ── Terminal input ─────────────────────────────────────────────────────────────
 
+terminalInput.addEventListener("input", () => portrait.listen());
 terminalInput.addEventListener("keydown", async e => {
   if (e.key === "Enter") {
+    if (analysisRendering) return;
     const val = terminalInput.value.trim();
     if (!val) return;
     terminalInput.value = "";
@@ -431,6 +454,7 @@ async function handleInput(question) {
   }
 
   terminalInput.disabled = true;
+  portrait.think();
   try {
     const res  = await fetch(`/api/seance/${state.sessionId}/ask`, {
       method: "POST",
@@ -441,12 +465,13 @@ async function handleInput(question) {
     if (!res.ok) { printError(data.error || "Error"); return; }
     if (data.banished) { printSystem(data.answer); setTimeout(resetToUpload, 1800); return; }
     if (data.exportMd) { printGhost(data.answer); downloadMd(data.exportMd); return; }
-    await typewriterPrint(data.answer, data.invalidCitations || []);
+    await typewriterPrint(data.answer, data.invalidCitations || [], data.mood);
     if (data.invalidCitations?.length)
       printSystem(`Warning: ghost cited invalid lines ${data.invalidCitations.join(", ")}`);
   } catch (err) {
     printError("Connection failed: " + err.message);
   } finally {
+    if (portrait.state === "thinking") portrait.idle();
     terminalInput.disabled = false;
     terminalInput.focus();
   }
@@ -463,6 +488,7 @@ function downloadMd(md) {
 }
 
 function resetToUpload() {
+  portrait.hide();
   state = { sessionId: null, ghostName: null, serviceName: null, autopsy: null, classification: null,
             inputHistory: [], historyIdx: -1 };
   analysisFetchPromise = null;

@@ -677,6 +677,39 @@ html, body {
   75% { transform: translateY(-2%) translateX(2%); }
 }
 
+/* Animate properties on the images so the column never isolates screen blending. */
+@property --portrait-fade { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --portrait-pulse { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --portrait-mix { syntax: "<number>"; inherits: false; initial-value: 0; }
+.ghost-column [hidden] { display: none; }
+.portrait-live {
+  --portrait-fade: 1;
+  --portrait-pulse: 1;
+  animation: portrait-arrive 1.5s ease-out both, portrait-breathe 4s ease-in-out infinite;
+}
+.portrait-frame, .portrait-live::after {
+  position: absolute; inset: 12.5% 0; width: 100%; height: 75%;
+  pointer-events: none; mix-blend-mode: screen;
+}
+.portrait-frame {
+  --portrait-mix: 0;
+  object-fit: contain;
+  opacity: calc(var(--portrait-mix) * var(--portrait-fade) * var(--portrait-pulse));
+  transition: --portrait-mix 120ms linear;
+  animation: portrait-float 5s ease-in-out infinite;
+}
+.portrait-active { --portrait-mix: 1; }
+.portrait-live::after { content: ""; background: var(--portrait-glitch, none) center / contain no-repeat; opacity: 0; }
+@keyframes portrait-arrive { from { --portrait-fade: 0; } }
+@keyframes portrait-breathe { 50% { --portrait-pulse: 0.93; } }
+@keyframes portrait-float { 50% { translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .portrait-live { animation-name: portrait-arrive; }
+  .portrait-frame, .ghost-img { animation: none; }
+  .portrait-frame { transform: none !important; }
+  .portrait-live::after { display: none; }
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    TRANSITIONS
    ═══════════════════════════════════════════════════════════════════════════ */
