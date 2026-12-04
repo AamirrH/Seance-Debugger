@@ -36,6 +36,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - The lens centre (not image centre) travels to each letter. Constants: `SIZE=0.24`, `LENS_X=0.493`, `LENS_Y=0.47`, `LENS_R=0.165`.
 - **Magnifier**: the circular lens shows the board at 1.2× zoom with a defined gold rim. Soft reflections stay near the edge so the active character stays legible.
 - **Timing**: travel 1,100 ms and hold 700 ms per letter, scaled together to cap the spelling sequence at 14 seconds. Each letter joins the name banner after its hold.
+- Play the glass slide only while the planchette travels, including its final move to GOODBYE. Stop at each hold and on interruption. Reduced-motion placement is silent.
 - **Name banner**: warm ivory IBM Plex Mono on a dark backing centered horizontally and vertically in the viewport. The heading and name share the font family, weight, color, and relative letter spacing. Size the backing for the full name first so it stays stable as letters appear. Keep the moving lens in front of it.
 - Spell the `ghostName` returned by the session API. For a classified crash, this is the primary error's canonical Codex identity.
 - WHILE the board is visible, THE SYSTEM SHALL use the same sideways green smoke as the upload screen along the foot of the board and keep the central lettering readable. Wisps move and fade with elapsed time. Amber candle flicker stays aligned with the painted flames.

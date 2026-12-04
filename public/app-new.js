@@ -107,6 +107,7 @@ function readFileAndSummon(file) {
   clearUploadError();
   setUploadFilename(file.name);
   if (file.size > 2 * 1024 * 1024) { showUploadError("File exceeds 2 MB limit."); return; }
+  GhostFX.prepareSlideAudio();
   const reader = new FileReader();
   reader.onload  = e => startSeance(e.target.result);
   reader.onerror = () => showUploadError("Could not read the file.");
@@ -124,6 +125,7 @@ summonBtn.addEventListener("click", () => {
   const text = pasteText.value.trim();
   if (!text) { showUploadError("Paste or upload a crash log first."); return; }
   setUploadFilename("");
+  GhostFX.prepareSlideAudio();
   startSeance(text);
 });
 
@@ -182,6 +184,7 @@ async function loadSamples() {
 
 async function loadSample(id) {
   if (seancePending) return;
+  GhostFX.prepareSlideAudio();
   clearUploadError();
   setUploadFilename("");
   setLoadingText(true, "Loading sample...");

@@ -6,6 +6,7 @@
  *
  * Public API  (window.GhostFX):
  *   spell(container, ghostName) → Promise<void>
+ *   prepareSlideAudio()
  *   playDeskSmoke(canvas) → () => void
  *   skip()
  *   cutGhost(src?) → Promise<string>
@@ -32,10 +33,13 @@
   const PLANCHETTE_SRC = "/assets/Ornate Antique Ouija Planchette.png";
   const GHOST_SRC      = "/assets/Lunging Neon Ectoplasm Ghost.png";
   const LETTER_MAP_URL = "/letterMap.json";
+  // Edited from "Glass sliding.m4a" by amyvmallett (CC0): https://freesound.org/people/amyvmallett/sounds/677243/
+  const SLIDE_SRC      = "/assets/planchette-slide.wav";
 
   let skipped      = false;
   let ghostDataURL = null;
   let smokeTexture;
+  let slideContext, slideBuffer, slideLoading, slideSource;
 
   // ══════════════════════════════════════════════════════════════════════════
   // HELPERS
@@ -55,6 +59,56 @@
     const ctx = c.getContext("2d");
     ctx.drawImage(img, 0, 0);
     return { c, g: ctx, d: ctx.getImageData(0, 0, c.width, c.height) };
+  }
+
+  function prepareSlideAudio() {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      slideContext ??= new Context();
+      if (slideContext.state !== "running") void slideContext.resume().catch(() => {});
+    } catch { return; }
+    if (slideBuffer || slideLoading) return;
+    slideLoading = fetch(SLIDE_SRC)
+      .then(response => {
+        if (!response.ok) throw new Error("Could not load planchette audio");
+        return response.arrayBuffer();
+      })
+      .then(bytes => slideContext.decodeAudioData(bytes))
+      .then(buffer => { slideBuffer = buffer; })
+      .catch(() => {})
+      .finally(() => { slideLoading = undefined; });
+  }
+
+  function startSlideSound(remainingMs) {
+    if (!slideBuffer || slideContext?.state !== "running") return;
+    const source = slideContext.createBufferSource();
+    const gain = slideContext.createGain();
+    const start = slideContext.currentTime;
+    const duration = remainingMs / 1000;
+    const end = start + duration;
+    const fade = Math.min(0.025, duration / 3);
+    source.buffer = slideBuffer;
+    source.playbackRate.value = slideBuffer.duration / duration;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.55, start + fade);
+    gain.gain.setValueAtTime(0.55, end - fade);
+    gain.gain.linearRampToValueAtTime(0, end);
+    source.connect(gain).connect(slideContext.destination);
+    source.onended = () => {
+      if (slideSource === source) slideSource = undefined;
+      source.disconnect();
+      gain.disconnect();
+    };
+    slideSource = source;
+    source.start(start);
+    source.stop(end);
+  }
+
+  function stopSlideSound() {
+    const source = slideSource;
+    slideSource = undefined;
+    source?.stop();
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -273,7 +327,10 @@
   // SKIP
   // ══════════════════════════════════════════════════════════════════════════
 
-  function skip() { skipped = true; }
+  function skip() {
+    skipped = true;
+    stopSlideSound();
+  }
 
   // ══════════════════════════════════════════════════════════════════════════
   // MAIN SPELL
@@ -436,6 +493,7 @@
         x: (from.x + to.x) / 2,
         y: (from.y + to.y) / 2 + H * 0.06,
       };
+      let startedMoving = false;
       await animate(ms, t => {
         const e = t < 0.5
           ? 4 * t * t * t
@@ -447,7 +505,11 @@
         };
         const lean = Math.max(-1, Math.min(1, (to.x - from.x) / (W * 0.4)));
         draw(lean * 0.14 * Math.sin(Math.PI * t), same ? Math.sin(Math.PI * t) : 0);
-      });
+        if (!startedMoving && t > 0 && t < 1) {
+          startedMoving = true;
+          startSlideSound(ms * (1 - t));
+        }
+      }).finally(stopSlideSound);
     }
 
     // ── Per-letter loop ────────────────────────────────────────────────────
@@ -475,11 +537,12 @@
         await animate(1500, () => { if (!reducedMotion) draw(); });
       }
     } finally {
+      stopSlideSound();
       viewportObserver.disconnect();
       cv.remove();
     }
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
-  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke, playCrtSmoke };
+  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke, playCrtSmoke, prepareSlideAudio };
 })();
