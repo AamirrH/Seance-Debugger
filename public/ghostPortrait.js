@@ -1,5 +1,8 @@
 "use strict";
 
+const PORTRAIT_MOUTHS = new Set(["speakA", "speakB"]);
+const PORTRAIT_MOODS = new Set(["wail", "sad", "confused"]);
+
 class GhostPortrait {
   constructor(column) {
     this.column = column;
@@ -33,7 +36,9 @@ class GhostPortrait {
     if (!this.animated) { this.fallback.hidden = false; return; }
     for (const layer of this.layers) { layer.src = this.frames.idle; layer.hidden = false; }
     this.column.classList.add("portrait-live");
-    this.active = 1;
+    this.layers[0].classList.add("portrait-active");
+    this.pose = "idle";
+    this.targetSrc = this.frames.idle;
     this.idle();
     if (!this.motion.matches && typeof KeyframeEffect !== "undefined" && "pseudoElement" in KeyframeEffect.prototype) {
       this.column.style.setProperty("--portrait-glitch", `url("${this.frames.idle}")`);
@@ -48,24 +53,78 @@ class GhostPortrait {
   hide() {
     this.generation++;
     clearTimeout(this.timer);
+    cancelAnimationFrame(this.pendingSwap);
     this.glitch?.cancel();
     this.shake?.cancel();
     this.state = "hidden";
-    this.column.classList.remove("portrait-live");
+    this.column.classList.remove("portrait-live", "portrait-wailing");
+    this.column.style.removeProperty("--fade");
+    this.column.style.removeProperty("--fade-ease");
     this.fallback.hidden = true;
     for (const layer of this.layers) { layer.hidden = true; layer.classList.remove("portrait-active"); }
   }
 
-  // Change the rear buffer, then crossfade the two layers in place.
+  timing(from, to) {
+    if (this.motion.matches) return [80, "linear"];
+    if (PORTRAIT_MOODS.has(to)) return [400, "ease-in-out"];
+    if (PORTRAIT_MOODS.has(from) && to === "idle") return [700, "ease-out"];
+    if (from === "blink" || to === "blink" || (PORTRAIT_MOUTHS.has(from) && PORTRAIT_MOUTHS.has(to))) return [100, "linear"];
+    if (PORTRAIT_MOUTHS.has(to) && ["idle", "listening", "thinking"].includes(from)) return [200, "linear"];
+    return [120, from === "wail" ? "ease-out" : "linear"];
+  }
+
+  mix(layer) { return parseFloat(getComputedStyle(layer).getPropertyValue("--portrait-mix")); }
+
+  blend(active, duration, easing, wailing) {
+    // Freeze the interpolated values first so reversals keep the requested timing.
+    const snapshot = this.layers.map(layer => [this.mix(layer), getComputedStyle(layer).scale]);
+    this.layers.forEach((layer, index) => {
+      layer.style.transition = "none";
+      layer.style.setProperty("--portrait-mix", snapshot[index][0]);
+      layer.style.scale = snapshot[index][1];
+    });
+    this.layers[0].getBoundingClientRect();
+    this.column.style.setProperty("--fade", `${duration}ms`);
+    this.column.style.setProperty("--fade-ease", easing);
+    this.column.classList.toggle("portrait-wailing", wailing);
+    this.layers.forEach((layer, index) => {
+      layer.classList.toggle("portrait-active", index === active);
+      layer.style.removeProperty("--portrait-mix");
+      layer.style.removeProperty("scale");
+      layer.style.removeProperty("transition");
+    });
+  }
+
   frame(name) {
     const src = this.frames[name] || this.frames.idle;
-    const current = this.layers[this.active];
-    const next = this.layers[1 - this.active];
-    if (current.classList.contains("portrait-active") && current.src === src) return;
-    next.src = src;
-    current.classList.remove("portrait-active");
-    next.classList.add("portrait-active");
-    this.active = 1 - this.active;
+    if (this.pose === name && this.targetSrc === src) return;
+    const [duration, easing] = this.timing(this.pose, name);
+    this.pose = name;
+    this.targetSrc = src;
+    cancelAnimationFrame(this.pendingSwap);
+    this.shake?.cancel();
+
+    const reveal = index => {
+      const layer = this.layers[index];
+      if (layer.src !== src) layer.src = src;
+      this.blend(index, duration, easing, name === "wail");
+      if (name === "wail" && !this.motion.matches) {
+        this.shake = layer.animate({ transform: ["translateX(0)", "translateX(-5px)", "translateX(4px)", "translateX(-2px)", "translateX(0)"] }, duration);
+      }
+    };
+    const cached = this.layers.findIndex(layer => layer.src === src);
+    if (cached >= 0) { reveal(cached); return; }
+
+    const rear = this.mix(this.layers[0]) < this.mix(this.layers[1]) ? 0 : 1;
+    if (this.mix(this.layers[rear]) === 0) { reveal(rear); return; }
+
+    // With three poses and only two buffers, clear the dimmer layer before replacing it.
+    this.blend(1 - rear, 40, "linear", this.column.classList.contains("portrait-wailing"));
+    const swap = () => {
+      if (this.mix(this.layers[rear]) === 0) reveal(rear);
+      else this.pendingSwap = requestAnimationFrame(swap);
+    };
+    this.pendingSwap = requestAnimationFrame(swap);
   }
 
   set(state, frame) {
@@ -110,9 +169,6 @@ class GhostPortrait {
 
   react(mood) {
     this.set("mood", mood === "angry" ? "wail" : mood === "sad" || mood === "confused" ? mood : "idle");
-    this.shake?.cancel();
-    if (this.state !== "mood" || mood !== "angry" || this.motion.matches) return;
-    this.shake = this.layers[this.active].animate({ transform: ["translateX(0)", "translateX(-5px)", "translateX(4px)", "translateX(-2px)", "translateX(0)"] }, 400);
   }
 
   finish(mood) {
