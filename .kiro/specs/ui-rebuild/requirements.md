@@ -53,9 +53,10 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - Layout: flex row inside the stage.
   - **Text column** (flex 60%): header (ghost name + service name), scrollable output `div`, fixed input row at bottom.
   - **Ghost column** (flex 35%): ghost `<img>` fills ~75% of stage height, vertically centred.
-- Ghost `<img>` src is replaced with the data-URL from `await GhostFX.cutGhost()` before the terminal is shown.
+- The portrait appears when the terminal prints the summoned ghost's greeting. The green `GhostFX.cutGhost()` image is the fallback for a missing body or idle frame.
 - Display the summoned ghost, its primary classification, and any secondary errors with their evidence lines before the analysis.
-- Ghost styles: `mix-blend-mode: screen`; no `filter`, no `box-shadow`, no background. No parent with `transform`, `opacity`, `filter`, or non-auto `z-index`.
+- Animated bodies use two registered frames with a 120 ms crossfade and screen blending. The portrait reacts to input, response latency, typed text, and mood. Reduced motion disables portrait float, glitch, and shake.
+- To add a body, put aligned PNGs in `public/assets/<portrait>/` and set `portrait: "<portrait>"` on the relevant entries in `src/ghostCodex.ts`. Supply `idle.png`, `blink.png`, `listening.png`, `thinking.png`, `speakA.png`, `speakB.png`, `wail.png`, `sad.png`, and `confused.png`. Missing reaction frames use `idle.png`.
 - The planchette never appears on this screen.
 
 ## In-depth analysis on arrival
