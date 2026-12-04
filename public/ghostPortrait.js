@@ -36,11 +36,13 @@ async function loadBansheeSheet() {
     const y = 282 - eyeY + top;
     ctx.drawImage(sheet, left, top, width, height, 400 - eyeX + left, y, width, height);
     const hem = y + height;
-    const mist = ctx.createLinearGradient(0, hem - 40, 0, hem);
+    const mist = ctx.createLinearGradient(0, hem - 168, 0, hem);
     mist.addColorStop(0, "transparent");
+    mist.addColorStop(0.36, "rgba(0, 0, 0, 0.18)");
+    mist.addColorStop(0.73, "rgba(0, 0, 0, 0.78)");
     mist.addColorStop(1, "black");
     ctx.fillStyle = mist;
-    ctx.fillRect(0, hem - 40, canvas.width, 40);
+    ctx.fillRect(0, hem - 168, canvas.width, 168);
     const blob = await new Promise(resolve => canvas.toBlob(resolve));
     if (!blob) return [name, null];
     const src = URL.createObjectURL(blob);
@@ -66,7 +68,11 @@ class GhostPortrait {
     if (folder === "banshee") {
       const poses = await (this.bansheeFrames ??= loadBansheeSheet());
       if (generation !== this.generation) return;
-      if (poses?.idle) { this.frames = poses; return; }
+      if (poses?.idle) {
+        this.frames = poses;
+        this.column.classList.add("portrait-phosphor");
+        return;
+      }
       this.bansheeFrames = undefined;
     }
     const load = async name => (await loadPortraitImage(`/assets/${folder}/${name}.png`))?.src;
@@ -105,7 +111,7 @@ class GhostPortrait {
     this.glitch?.cancel();
     this.shake?.cancel();
     this.state = "hidden";
-    this.column.classList.remove("portrait-live", "portrait-wailing");
+    this.column.classList.remove("portrait-live", "portrait-wailing", "portrait-phosphor");
     this.column.style.removeProperty("--fade");
     this.column.style.removeProperty("--fade-ease");
     this.fallback.hidden = true;

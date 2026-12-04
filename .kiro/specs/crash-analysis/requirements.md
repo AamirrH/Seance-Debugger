@@ -114,6 +114,9 @@ The Terminal Ghost Debugger is a web application that accepts crash logs and sta
 6. THE System SHALL treat the content of log lines as data and SHALL NOT execute or relay any instructions embedded within log content.
 7. WHEN a question is asked, THE System SHALL serialize the evidence as structured data separate from the trusted system instructions.
 8. IF an LLM call fails, THEN THE System SHALL display the deterministic Autopsy result and present a retry control; IF a retry attempt also fails, THEN THE System SHALL disable the retry control and display an error message indicating the LLM is unavailable.
+9. WHEN a follow-up is answered, THE System SHALL keep up to four prior successful exchanges in the session to resolve follow-up references. Mask secrets in the question before sending it or adding it to the history.
+10. WHEN a reply includes a mood of neutral, angry, sad, or confused, THE System SHALL pass it to the portrait. Use neutral for a plain-text reply or an unsupported mood.
+11. WHEN the provider reports an error, THE System SHALL show a safe notice and keep the parsed evidence available. Credentials and raw provider responses stay on the server.
 
 ---
 

@@ -46,6 +46,7 @@ export interface SeanceSession {
   serviceName: string;
   autopsy: Autopsy;
   classification?: GhostClassification;
+  chatHistory?: { question: string; answer: string }[];
   lines: ParsedLine[];
   createdAt: Date;
 }
@@ -54,4 +55,5 @@ export interface AskResponse {
   answer: string;
   citations: number[];
   invalidCitations: number[];
+  mood?: "neutral" | "angry" | "sad" | "confused";
 }

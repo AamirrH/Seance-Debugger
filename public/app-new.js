@@ -326,7 +326,7 @@ async function showAnalysis() {
     if (data?.answer && !data.llmFailed) {
       await typewriterPrint(data.answer, data.invalidCitations || [], data.mood);
     } else {
-      printSystem("Chat model unavailable. Showing the parsed evidence.");
+      printSystem(data?.providerNotice || "Chat model unavailable. Showing the parsed evidence.");
       await showDeterministicAnalysis();
     }
   } finally {
