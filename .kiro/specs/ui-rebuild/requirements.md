@@ -48,6 +48,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - Overlay fades to black (0.5 s).
 - 300 ms static pause.
 - CRT power-on: `clip-path: inset(49.5% 0 49.5% 0)` → `inset(0% 0 0% 0)` over 0.8 s, opacity 0 over 0.5 s (delayed 0.5 s).
+- Play the CRT power-on cue once when the scanline appears. End the cue before enabling the terminal prompt.
 
 ## Screen 3: CRT terminal (`#screen-terminal`)
 - Terminal stage is `position:fixed; inset:0` with `background-image: url(terminal.png); background-size: 100% 100%`. No letterboxing.

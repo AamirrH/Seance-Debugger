@@ -69,7 +69,10 @@ function showScreen(screen) {
   if (screen === screenTerminal) stopSmoke = GhostFX.playCrtSmoke(terminalMist);
   if (screen === screenUpload && ambienceEnabled) void uploadAmbience.play();
   if (screen !== screenUpload) uploadAmbience.stop();
-  if (screen !== screenTerminal) GhostFX.stopTalkSound();
+  if (screen !== screenTerminal) {
+    GhostFX.stopTalkSound();
+    GhostFX.stopCrtSound();
+  }
 }
 
 function showUploadError(msg) { uploadError.textContent = msg; uploadError.hidden = false; }
@@ -157,6 +160,7 @@ summonBtn.addEventListener("click", () => {
 async function startSeance(text) {
   if (seancePending) return;
   GhostFX.prepareTalkAudio();
+  GhostFX.prepareCrtStartAudio();
   seancePending = true;
   dropZone.disabled = true;
   summonBtn.disabled = true;
@@ -280,6 +284,7 @@ async function transitionToTerminal(classification) {
     try { ghostImg.src = await GhostFX.cutGhost(); } catch { /* Keep the original fallback. */ }
   }
 
+  terminalInput.disabled = true;
   showScreen(screenTerminal);
 
   // CRT power-on: start as a horizontal line, then expand
@@ -287,12 +292,17 @@ async function transitionToTerminal(classification) {
   transitionOverlay.style.clipPath   = "inset(49.5% 0 49.5% 0)";
   transitionOverlay.style.opacity    = "1";
 
-  await sleep(300); // static
+  GhostFX.startCrtSound();
+  try {
+    await sleep(300); // static
 
-  transitionOverlay.style.transition = "clip-path 0.8s ease-out, opacity 0.5s ease-out 0.5s";
-  transitionOverlay.style.clipPath   = "inset(0% 0 0% 0)";
-  transitionOverlay.style.opacity    = "0";
-  await sleep(1100);
+    transitionOverlay.style.transition = "clip-path 0.8s ease-out, opacity 0.5s ease-out 0.5s";
+    transitionOverlay.style.clipPath   = "inset(0% 0 0% 0)";
+    transitionOverlay.style.opacity    = "0";
+    await sleep(1100);
+  } finally {
+    GhostFX.stopCrtSound();
+  }
 
   transitionOverlay.hidden           = true;
   transitionOverlay.style.transition = "";
@@ -301,6 +311,7 @@ async function transitionToTerminal(classification) {
 
   printContactStatus(classification);
   portrait.show();
+  terminalInput.disabled = false;
   terminalInput.focus();
 }
 

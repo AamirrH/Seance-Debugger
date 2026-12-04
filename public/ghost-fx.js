@@ -38,12 +38,14 @@
   const SLIDE_SRC      = "/assets/planchette-slide.wav";
   // Edited from "Videogame Talk Beep" by nugsano (CC0): https://freesound.org/people/nugsano/sounds/842201/
   const TALK_SRC       = "/assets/ghost-talk-beep.wav";
+  const CRT_START_SRC  = "/assets/crt-power-on.wav";
 
   let skipped      = false;
   let ghostDataURL = null;
   let smokeTexture;
   let audioContext, slideBuffer, slideLoading, slideSource;
   let talkBuffer, talkLoading, talkSound;
+  let crtStartBuffer, crtStartLoading, crtStartSource;
 
   // ══════════════════════════════════════════════════════════════════════════
   // HELPERS
@@ -137,6 +139,38 @@
       .then(buffer => { talkBuffer = buffer; })
       .catch(() => {})
       .finally(() => { talkLoading = undefined; });
+  }
+
+  function prepareCrtStartAudio() {
+    const context = resumeAudioContext();
+    if (!context || crtStartBuffer || crtStartLoading) return;
+    crtStartLoading = loadAudioBuffer(context, CRT_START_SRC)
+      .then(buffer => { crtStartBuffer = buffer; })
+      .catch(() => {})
+      .finally(() => { crtStartLoading = undefined; });
+  }
+
+  function startCrtSound() {
+    if (!crtStartBuffer || audioContext?.state !== "running") return;
+    stopCrtSound();
+    const source = audioContext.createBufferSource();
+    const gain = audioContext.createGain();
+    source.buffer = crtStartBuffer;
+    gain.gain.value = 0.55;
+    source.connect(gain).connect(audioContext.destination);
+    source.onended = () => {
+      if (crtStartSource === source) crtStartSource = undefined;
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start();
+    crtStartSource = source;
+  }
+
+  function stopCrtSound() {
+    const source = crtStartSource;
+    crtStartSource = undefined;
+    source?.stop();
   }
 
   function startTalkSound() {
@@ -635,5 +669,6 @@
   window.GhostFX = {
     spell, skip, cutGhost, playDeskSmoke, playCrtSmoke, prepareSlideAudio, createUploadAmbience,
     prepareTalkAudio, startTalkSound, stopTalkSound,
+    prepareCrtStartAudio, startCrtSound, stopCrtSound,
   };
 })();
