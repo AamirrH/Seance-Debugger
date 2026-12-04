@@ -39,7 +39,7 @@ describe("Codex ghost chat", () => {
 
     for (const [prompt, options] of llm.mock.calls) {
       expect(options?.systemPrompt).toContain("You are Portbanshee");
-      expect(options?.systemPrompt).toContain("Banshee");
+      expect(options?.systemPrompt).toContain("Your spirit type is Banshee.");
       expect(options?.systemPrompt).toContain("You were summoned by the primary error: Connection Timeout (Database & storage)");
       expect(JSON.parse(prompt).codexErrors).toEqual([
         { category: "Database & storage", error: "Connection Timeout", lines: [1] },
@@ -54,6 +54,36 @@ describe("Codex ghost chat", () => {
     expect(followUp).toContain("one or two short sentences");
     expect(followUp).not.toContain("Use these six sections in order");
     expect(llm.mock.calls.map(([, options]) => options?.maxTokens)).toEqual([2048, 512]);
+  });
+
+  it.each([
+    ["application.out-of-memory", "Memnigo", "Wendigo"],
+    ["performance.connection-pool-exhaustion", "Pooltergeist", "Poltergeist"],
+    ["application.index-out-of-bounds", "Indexwraith", "Wraith"],
+    ["http.403", "Forbiden", "Banshee"],
+    ["application.unhandled-exception", "Exorcistion", "Exorcism spirit"],
+    ["database.connection-refused", "Portcullis", "Gate spirit"],
+    ["database.data-corruption", "Corruptichor", "Ichor spirit"],
+    ["performance.thread-pool-exhaustion", "Threadweaver", "Fate-weaving spirit"],
+  ])("gives %s its Codex name and spirit type", async (id, ghostName, spiritType) => {
+    const entry = codexError(GHOST_CODEX.find(rule => rule.id === id)!, [1]);
+    const llm = vi.mocked(callLLM).mockResolvedValue("I know what I am.");
+    await askGhost("What kind of ghost are you?", {
+      ...session,
+      ghostName: entry.ghostName,
+      classification: { source: "deterministic", errors: [entry] },
+    });
+    expect(llm.mock.calls[0][1]?.systemPrompt).toContain(`You are ${ghostName}. Your spirit type is ${spiritType}.`);
+  });
+
+  it("gives an unclassified spirit a generic ghost identity", async () => {
+    const llm = vi.mocked(callLLM).mockResolvedValue("I am a ghost.");
+    await askGhost("What are you?", {
+      ...session,
+      ghostName: "PARCELGEIST",
+      classification: { source: "unclassified", errors: [] },
+    });
+    expect(llm.mock.calls[0][1]?.systemPrompt).toContain("You are PARCELGEIST. Your spirit type is Ghost.");
   });
 
   it("flags citations to unsent lines and bounds a malformed range", async () => {
