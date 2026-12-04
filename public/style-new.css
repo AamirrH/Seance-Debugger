@@ -685,7 +685,7 @@ html, body {
 }
 
 .ghost-img.speaking {
-  animation: ghost-speak 0.5s ease-in-out 3;
+  animation: ghost-speak 0.5s ease-in-out infinite;
 }
 
 @keyframes ghost-speak {

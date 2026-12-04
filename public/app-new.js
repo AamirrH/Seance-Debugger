@@ -69,6 +69,7 @@ function showScreen(screen) {
   if (screen === screenTerminal) stopSmoke = GhostFX.playCrtSmoke(terminalMist);
   if (screen === screenUpload && ambienceEnabled) void uploadAmbience.play();
   if (screen !== screenUpload) uploadAmbience.stop();
+  if (screen !== screenTerminal) GhostFX.stopTalkSound();
 }
 
 function showUploadError(msg) { uploadError.textContent = msg; uploadError.hidden = false; }
@@ -155,6 +156,7 @@ summonBtn.addEventListener("click", () => {
 
 async function startSeance(text) {
   if (seancePending) return;
+  GhostFX.prepareTalkAudio();
   seancePending = true;
   dropZone.disabled = true;
   summonBtn.disabled = true;
@@ -322,26 +324,33 @@ function printContactStatus(classification) {
 // ══════════════════════════════════════════════════════════════════════════════
 
 async function typewriterPrint(text, invalidCitations, mood) {
-  const lines = text.split("\n");
-  if (!portrait.animated) {
-    for (const line of lines) { printGhost(line, invalidCitations); await sleep(16); }
-    animateGhost("speaking");
-    return;
-  }
-  const step = Math.max(1, Math.ceil(text.length / 550));
-  portrait.speak();
-  for (const line of lines) {
-    const body = printGhost("");
-    const characters = Array.from(line);
-    for (let i = step; i < characters.length + step; i += step) {
-      const visible = characters.slice(0, i);
-      body.innerHTML = formatText(escapeHtml(visible.join("")), invalidCitations);
-      terminalOutput.scrollTop = terminalOutput.scrollHeight;
-      portrait.letter(visible[visible.length - 1] || "");
-      await sleep(16);
+  if (screenTerminal.style.display !== "flex") return;
+  if (portrait.animated) portrait.speak();
+  else ghostImg.classList.add("speaking");
+  let soundStarted = false;
+  try {
+    const step = Math.max(1, Math.ceil(text.length / 550));
+    for (const line of text.split("\n")) {
+      const body = printGhost("");
+      const characters = Array.from(line);
+      for (let i = step; i < characters.length + step; i += step) {
+        if (screenTerminal.style.display !== "flex") return;
+        const visible = characters.slice(0, i);
+        const rendered = visible.join("");
+        body.innerHTML = formatText(escapeHtml(rendered), invalidCitations);
+        terminalOutput.scrollTop = terminalOutput.scrollHeight;
+        portrait.letter(visible[visible.length - 1] || "");
+        if (!soundStarted && rendered.trim()) {
+          soundStarted = GhostFX.startTalkSound();
+        }
+        await sleep(16);
+      }
     }
+  } finally {
+    GhostFX.stopTalkSound();
+    if (portrait.animated) portrait.finish(mood);
+    else ghostImg.classList.remove("speaking");
   }
-  portrait.finish(mood);
 }
 
 // ── Output helpers ─────────────────────────────────────────────────────────────
@@ -381,15 +390,6 @@ function formatText(html, inv = []) {
   });
 }
 
-// ── Ghost animation ────────────────────────────────────────────────────────────
-
-function animateGhost(cls) {
-  ghostImg.classList.remove("speaking");
-  void ghostImg.offsetWidth;
-  ghostImg.classList.add(cls);
-  setTimeout(() => ghostImg.classList.remove(cls), 1500);
-}
-
 // ── Terminal input ─────────────────────────────────────────────────────────────
 
 terminalInput.addEventListener("input", () => portrait.listen());
@@ -414,6 +414,7 @@ terminalInput.addEventListener("keydown", async e => {
 });
 
 async function handleInput(question) {
+  GhostFX.prepareTalkAudio();
   terminalInput.disabled = true;
   portrait.think();
   try {
