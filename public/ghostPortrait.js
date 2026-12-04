@@ -25,6 +25,17 @@ const PORTRAIT_SHEETS = new Map([
     eyeHeight: 302,
     featherEdges: true,
   }],
+  ["poltergeist", {
+    columns: [0, 689, 1356, 2048],
+    rows: [[0, 671], [722, 1335], [1384, 1999]],
+    eyes: [
+      [377, 337], [1027, 338], [1688, 335],
+      [376, 1010], [1031, 1009], [1684, 1008],
+      [375, 1620], [1032, 1631], [1682, 1627],
+    ],
+    eyeHeight: 345,
+    featherEdges: true,
+  }],
 ]);
 
 function loadPortraitImage(src) {

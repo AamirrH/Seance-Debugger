@@ -44,6 +44,9 @@ describe("Ghost Codex", () => {
     expect(result.errors.filter(entry => entry.portrait === "wendigo").map(entry => entry.ghostName)).toEqual([
       "Memnigo", "Diskendigo", "Diskwendigo",
     ]);
+    expect(result.errors.filter(entry => entry.portrait === "poltergeist").map(entry => entry.ghostName)).toEqual([
+      "Stackgeist", "Deadlockgeist", "Conflictgeist", "Pooltergeist", "Filepoltergeist",
+    ]);
   });
 
   it("keeps model order and uses only catalog IDs supported by input lines", async () => {
