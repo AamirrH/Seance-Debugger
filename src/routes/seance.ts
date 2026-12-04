@@ -2,7 +2,8 @@ import { Router, Request, Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import { maskSecrets } from "../masker.js";
 import { parseLog, buildAutopsy } from "../parser.js";
-import { generateGhostName } from "../ghostName.js";
+import { classifyGhostErrors } from "../ghostClassifier.js";
+import { deterministicName } from "../ghostName.js";
 import { askGhost } from "../ghostChat.js";
 import { saveSession, getSession, deleteSession } from "../sessionStore.js";
 import { SAMPLE_CRASHES } from "../sampleCrashes.js";
@@ -14,9 +15,9 @@ const router = Router();
 
 // ── POST /api/seance ─────────────────────────────────────────────────────────
 router.post("/", async (req: Request, res: Response): Promise<void> => {
-  const { text } = req.body as { text?: string };
+  const text: unknown = req.body?.text;
 
-  if (!text || text.trim() === "") {
+  if (typeof text !== "string" || text.trim() === "") {
     res.status(400).json({ error: "Input is empty." });
     return;
   }
@@ -37,7 +38,8 @@ router.post("/", async (req: Request, res: Response): Promise<void> => {
   const masked = maskSecrets(text);
   const lines = parseLog(masked);
   const { serviceName, ...autopsy } = buildAutopsy(lines);
-  const ghostName = await generateGhostName(serviceName);
+  const classification = await classifyGhostErrors(lines, autopsy, serviceName);
+  const ghostName = classification.errors[0]?.ghostName ?? deterministicName(serviceName);
 
   const sessionId = uuidv4().replace(/-/g, "").slice(0, 12);
   const session: SeanceSession = {
@@ -45,6 +47,7 @@ router.post("/", async (req: Request, res: Response): Promise<void> => {
     ghostName,
     serviceName,
     autopsy,
+    classification,
     lines,
     createdAt: new Date(),
   };
@@ -55,6 +58,7 @@ router.post("/", async (req: Request, res: Response): Promise<void> => {
     ghostName,
     serviceName,
     autopsy,
+    classification,
   });
 });
 
@@ -97,8 +101,8 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  const { question } = req.body as { question?: string };
-  if (!question || question.trim() === "") {
+  const question: unknown = req.body?.question;
+  if (typeof question !== "string" || question.trim() === "") {
     res.status(400).json({ error: "Question is empty." });
     return;
   }
@@ -120,6 +124,7 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
   if (cmd.type === "autopsy") {
     const { timeOfDeath, firstError, repeated, patterns } = session.autopsy;
     const lines: string[] = [
+      `SERVICE: ${session.serviceName}`,
       `TIME OF DEATH: ${timeOfDeath ?? "unknown"}`,
       `FIRST ERROR: ${firstError ? `[L${firstError.lineNo}] ${firstError.message}` : "none"}`,
     ];
@@ -135,9 +140,15 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
         lines.push(`  ${p.pattern} -- lines ${p.lines.join(", ")}`);
       }
     }
+    const classified = session.classification?.errors ?? [];
+    if (classified.length > 0) {
+      lines.push("\nCODEX ERRORS:");
+      for (const entry of classified) lines.push(`  ${entry.category} / ${entry.error} ${entry.lines.map(n => `[L${n}]`).join(" ")}`);
+    }
     const citations = [
       ...(firstError ? [firstError.lineNo] : []),
       ...patterns.flatMap((p) => p.lines),
+      ...classified.flatMap(entry => entry.lines),
     ];
     res.json({ answer: lines.join("\n"), citations: [...new Set(citations)], invalidCitations: [] });
     return;
@@ -146,12 +157,14 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
   if (cmd.type === "cause") {
     const { rootCause, patterns } = session.autopsy;
     const patternLines = patterns.flatMap((p) => p.lines);
-    let answer = `💀 ROOT CAUSE: ${rootCause ?? "Unknown — not enough evidence in the logs."}\n`;
+    const primary = session.classification?.errors[0];
+    let answer = `ROOT CAUSE: ${rootCause ?? "Unknown — not enough evidence in the logs."}\n`;
+    if (primary) answer += `\nCODEX: ${primary.category} / ${primary.error} ${primary.lines.map(n => `[L${n}]`).join(" ")}`;
     if (patterns.length > 0) {
-      answer += `\n🕵 PATTERN: ${patterns[0].pattern}`;
+      answer += `\nPATTERN: ${patterns[0].pattern}`;
       answer += getSuggestedFix(patterns[0].pattern);
     }
-    res.json({ answer, citations: patternLines.slice(0, 10), invalidCitations: [] });
+    res.json({ answer, citations: [...new Set([...(primary?.lines ?? []), ...patternLines.slice(0, 10)])], invalidCitations: [] });
     return;
   }
 
@@ -177,39 +190,37 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
 
   // Ghost question (F4)
   // Detect the structured opening analysis question (pre-fetched during Ouija screen)
-  const isAnalysis = question.includes("Who I was") && question.includes("What killed me");
+  const normalizedQuestion = question.toLowerCase();
+  const isAnalysis = req.body?.mode === "analysis"
+    || (normalizedQuestion.includes("who i was") && normalizedQuestion.includes("what killed me"));
   try {
-    const response = await askGhost(
-      question,
-      session.ghostName,
-      session.serviceName,
-      session.autopsy,
-      session.lines,
-      isAnalysis
-    );
+    const response = await askGhost(question, session, isAnalysis);
     res.json(response);
   } catch {
     // LLM failed — return deterministic autopsy with retry hint
     const { rootCause, firstError, patterns } = session.autopsy;
+    const primary = session.classification?.errors[0];
     const answer = [
-      `The ghost is unreachable right now. Here is what I know deterministically:`,
+      `The chat model is unavailable. Here is the recorded evidence for ${session.ghostName}.`,
+      primary ? `${primary.category} / ${primary.error} ${primary.lines.map(n => `[L${n}]`).join(" ")}` : "",
       `Root cause: ${rootCause ?? "unknown"}`,
       firstError ? `First error at L${firstError.lineNo}: ${firstError.message}` : "",
       patterns.length > 0 ? `Patterns: ${patterns.map((p) => p.pattern).join(", ")}` : "",
       `\nRetry by asking your question again.`,
     ].filter(Boolean).join("\n");
 
-    res.json({ answer, citations: [], invalidCitations: [], llmFailed: true });
+    const citations = [...new Set([...(primary?.lines ?? []), ...(firstError ? [firstError.lineNo] : [])])];
+    res.json({ answer, citations, invalidCitations: [], llmFailed: true });
   }
 });
 
 function getSuggestedFix(pattern: string): string {
   const fixes: Record<string, string> = {
-    pool_exhaustion: "\n💡 FIX: Increase pool size, reduce connection hold time, or add a connection queue with backpressure.",
-    out_of_memory: "\n💡 FIX: Reduce batch size, add streaming, increase heap (-Xmx / --max-old-space-size), or profile for leaks.",
-    null_reference: "\n💡 FIX: Add null/undefined guards before property access. Check config reload order after deploys.",
-    timeout: "\n💡 FIX: Increase timeout thresholds, add circuit breakers, or investigate downstream latency.",
-    connection_refused: "\n💡 FIX: Verify downstream service is running and reachable. Check firewall rules and DNS.",
+    pool_exhaustion: "\nFIX: Increase pool size, reduce connection hold time, or add a connection queue with backpressure.",
+    out_of_memory: "\nFIX: Reduce batch size, add streaming, increase heap (-Xmx / --max-old-space-size), or profile for leaks.",
+    null_reference: "\nFIX: Add null/undefined guards before property access. Check config reload order after deploys.",
+    timeout: "\nFIX: Increase timeout thresholds, add circuit breakers, or investigate downstream latency.",
+    connection_refused: "\nFIX: Verify downstream service is running and reachable. Check firewall rules and DNS.",
   };
   return fixes[pattern] ?? "";
 }

@@ -11,8 +11,6 @@
   --ghost-green: #39ff14;
   --dim:         #333345;
   --panel-bg:    rgba(10, 10, 20, 0.88);
-  --font-mono:   "Courier New", Courier, monospace;
-  --font-serif:  Georgia, "Times New Roman", serif;
   --radius:      6px;
   --transition:  0.25s ease;
 }
@@ -61,7 +59,7 @@ html, body {
 }
 
 .board-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-mono);
   font-size: clamp(1.2rem, 3vw, 2.2rem);
   letter-spacing: 0.18em;
   color: var(--amber);
@@ -154,7 +152,7 @@ html, body {
 }
 .modal-box h2 {
   color: var(--amber);
-  font-family: var(--font-serif);
+  font-family: var(--font-mono);
   font-size: 1.1rem;
   letter-spacing: 0.1em;
 }
@@ -249,7 +247,7 @@ html, body {
   padding-bottom: 0.5rem;
 }
 .ghost-name {
-  font-family: var(--font-serif);
+  font-family: var(--font-mono);
   font-size: 1.5rem;
   color: var(--amber);
   text-shadow: 0 0 10px var(--amber);

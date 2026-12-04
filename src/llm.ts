@@ -10,6 +10,7 @@ export interface LLMOptions {
   maxTokens?: number;
   temperature?: number;
   systemPrompt?: string;
+  timeoutMs?: number;
 }
 
 export class LLMError extends Error {
@@ -21,11 +22,12 @@ export class LLMError extends Error {
 
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
-async function fetchJSON(url: string, body: unknown, headers: Record<string, string>): Promise<unknown> {
+async function fetchJSON(url: string, body: unknown, headers: Record<string, string>, timeoutMs?: number): Promise<unknown> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
+    signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -46,7 +48,8 @@ async function callOpenAI(messages: Message[], opts: LLMOptions): Promise<string
       max_tokens: opts.maxTokens ?? 1024,
       temperature: opts.temperature ?? 0.7,
     },
-    { Authorization: `Bearer ${key}` }
+    { Authorization: `Bearer ${key}` },
+    opts.timeoutMs
   )) as { choices: { message: { content: string } }[] };
   return data.choices[0]?.message?.content ?? "";
 }
@@ -70,7 +73,8 @@ async function callAnthropic(messages: Message[], opts: LLMOptions): Promise<str
     {
       "x-api-key": key,
       "anthropic-version": "2023-06-01",
-    }
+    },
+    opts.timeoutMs
   )) as { content: { type: string; text: string }[] };
 
   return data.content.find((c) => c.type === "text")?.text ?? "";
@@ -91,7 +95,8 @@ async function callOpenRouter(messages: Message[], opts: LLMOptions): Promise<st
     {
       Authorization: `Bearer ${key}`,
       "HTTP-Referer": "https://github.com/terminal-ghost-debugger",
-    }
+    },
+    opts.timeoutMs
   )) as { choices: { message: { content: string } }[] };
   return data.choices[0]?.message?.content ?? "";
 }

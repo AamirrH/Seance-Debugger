@@ -6,6 +6,7 @@
  *
  * Public API  (window.GhostFX):
  *   spell(container, ghostName) → Promise<void>
+ *   playDeskSmoke(canvas) → () => void
  *   skip()
  *   cutGhost(src?) → Promise<string>
  */
@@ -34,6 +35,7 @@
 
   let skipped      = false;
   let ghostDataURL = null;
+  let smokeTexture;
 
   // ══════════════════════════════════════════════════════════════════════════
   // HELPERS
@@ -118,25 +120,37 @@
     { x: 0.987, y: 0.052, phase: 2.2, speed: 4.3 },
   ];
 
+  const SMOKE_STREAMS = [
+    { phase: 0.13, duration: 10.2, y: 0.87, width: 0.31, height: 0.105, alpha: 0.59, direction: 1 },
+    { phase: 0.63, duration: 10.2, y: 0.87, width: 0.31, height: 0.105, alpha: 0.59, direction: 1 },
+    { phase: 0.25, duration: 8, y: 0.94, width: 0.39, height: 0.15, alpha: 0.88, direction: 1 },
+    { phase: 0.7, duration: 8, y: 0.94, width: 0.39, height: 0.15, alpha: 0.88, direction: 1 },
+    { phase: 0.48, duration: 11.6, y: 0.99, width: 0.45, height: 0.14, alpha: 0.72, direction: -1 },
+    { phase: 0.91, duration: 11.6, y: 0.99, width: 0.45, height: 0.14, alpha: 0.72, direction: -1 },
+  ];
+
   function createSmokeTexture() {
     const texture = document.createElement("canvas");
-    texture.width = 256;
+    texture.width = 384;
     texture.height = 128;
     const ctx = texture.getContext("2d");
 
-    // Overlap several soft ellipses to make one tapered wisp.
+    // Overlap soft strokes along a curve so each plume has a recognizable shape.
     for (const [x, y, width, height, angle] of [
-      [84, 72, 78, 31, -0.12],
-      [139, 63, 89, 34, -0.14],
-      [191, 46, 60, 21, -0.3],
+      [55, 81, 52, 15, -0.17],
+      [110, 77, 74, 20, -0.04],
+      [172, 68, 87, 25, -0.1],
+      [230, 56, 75, 22, 0.04],
+      [278, 59, 64, 25, 0.12],
+      [331, 46, 48, 16, -0.24],
     ]) {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
       ctx.scale(width, height);
       const edge = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      edge.addColorStop(0, "rgba(133, 201, 168, 0.48)");
-      edge.addColorStop(0.4, "rgba(98, 159, 132, 0.24)");
+      edge.addColorStop(0, "rgba(139, 211, 174, 0.61)");
+      edge.addColorStop(0.38, "rgba(98, 174, 141, 0.30)");
       edge.addColorStop(1, "rgba(76, 132, 110, 0)");
       ctx.fillStyle = edge;
       ctx.fillRect(-1, -1, 2, 2);
@@ -150,8 +164,9 @@
     texture.width = texture.height = 128;
     const ctx = texture.getContext("2d");
     const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    glow.addColorStop(0, "rgba(255, 204, 124, 0.5)");
-    glow.addColorStop(0.35, "rgba(245, 153, 51, 0.2)");
+    glow.addColorStop(0, "rgba(255, 220, 157, 0.76)");
+    glow.addColorStop(0.32, "rgba(250, 165, 67, 0.44)");
+    glow.addColorStop(0.66, "rgba(238, 135, 42, 0.14)");
     glow.addColorStop(1, "rgba(236, 128, 28, 0)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, 128, 128);
@@ -177,37 +192,66 @@
 
   function drawSmoke(ctx, W, H, texture, time) {
     ctx.save();
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 8; i++) {
-        const life = 8 + (i % 3) * 2;
-        const offset = side === 1 ? 0.43 : 0;
-        const progress = (time / life + (i + offset) / 8) % 1;
-        const sway = Math.sin(time * 0.45 + i * 2 + side) * 0.016;
-        const inset = 0.015 + (i % 3) * 0.028 + progress * 0.105 + sway;
-        const x = side === 1 ? 1 - inset : inset;
-        const y = 1.03 - (i % 4) * 0.027 - progress * (0.13 + (i % 3) * 0.035);
-        const width = W * (0.14 + progress * 0.13);
-        const height = H * (0.1 + progress * 0.115);
-        // Fade to zero at each end so wrapping the wisp never produces a jump.
-        ctx.globalAlpha = 0.36 * Math.sin(Math.PI * progress) ** 2;
-        ctx.save();
-        ctx.translate(x * W, y * H);
-        ctx.rotate(side * (0.12 + Math.sin(time * 0.32 + i) * 0.09));
-        ctx.scale(-side, 1);
-        ctx.drawImage(texture, -width / 2, -height / 2, width, height);
-        ctx.restore();
-      }
+    for (const stream of SMOKE_STREAMS) {
+      const progress = (time / stream.duration + stream.phase) % 1;
+      const x = 0.5 + (progress - 0.5) * 1.58 * stream.direction;
+      const y = stream.y - Math.sin(Math.PI * progress) * 0.021;
+      const width = W * stream.width * (0.94 + progress * 0.12);
+      const height = H * stream.height;
+      // Fade out beyond the viewport before the plume wraps to the other side.
+      ctx.globalAlpha = stream.alpha * Math.min(1, progress * 7, (1 - progress) * 7);
+      ctx.save();
+      ctx.translate(x * W, y * H);
+      ctx.scale(stream.direction, 1);
+      ctx.drawImage(texture, -width / 2, -height / 2, width, height);
+      ctx.restore();
     }
     ctx.restore();
+  }
+
+  function playDeskSmoke(canvas) {
+    const ctx = canvas.getContext("2d");
+    const { width, height } = canvas;
+    const fullHeight = height * 4;
+    const smoke = (smokeTexture ??= createSmokeTexture());
+    const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame;
+
+    function draw(time) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      ctx.translate(0, height - fullHeight);
+      drawSmoke(ctx, width, fullHeight, smoke, time);
+      ctx.restore();
+    }
+
+    function updateMotion() {
+      cancelAnimationFrame(frame);
+      draw(0);
+      if (motionPreference.matches) return;
+      const start = performance.now();
+      function animate(now) {
+        draw((now - start) / 1000);
+        frame = requestAnimationFrame(animate);
+      }
+      frame = requestAnimationFrame(animate);
+    }
+
+    updateMotion();
+    motionPreference.addEventListener("change", updateMotion);
+    return () => {
+      cancelAnimationFrame(frame);
+      motionPreference.removeEventListener("change", updateMotion);
+    };
   }
 
   function drawCandles(ctx, W, H, texture, time) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     for (const candle of CANDLES) {
-      const flicker = 0.7 + 0.12 * Math.sin(candle.phase + time * candle.speed)
-        + 0.05 * Math.sin(time * candle.speed * 2.7);
-      const radius = W * (0.024 + flicker * 0.016);
+      const flicker = 0.63 + 0.24 * Math.sin(candle.phase + time * candle.speed)
+        + 0.12 * Math.sin(candle.phase * 2 + time * candle.speed * 2.7);
+      const radius = W * (0.024 + flicker * 0.031);
       ctx.globalAlpha = flicker;
       ctx.drawImage(texture, candle.x * W - radius, candle.y * H - radius, radius * 2, radius * 2);
     }
@@ -227,12 +271,17 @@
   async function spell(container, name) {
     skipped = false;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const type = getComputedStyle(container);
+    const fontFamily = type.getPropertyValue("--font-mono").trim() || "monospace";
+    const fontWeight = type.getPropertyValue("--ouija-font-weight").trim() || "700";
+    const tracking = parseFloat(type.getPropertyValue("--ouija-tracking")) || 0;
+    const ink = type.getPropertyValue("--ouija-ink").trim() || "#ffe2a0";
 
     const [board, raw, map] = await Promise.all([
       load(BOARD_SRC),
       load(PLANCHETTE_SRC),
       fetch(LETTER_MAP_URL).then(r => r.json()),
-      document.fonts.load("700 40px Cinzel").catch(() => {}),
+      document.fonts.load(`${fontWeight} 40px ${fontFamily}`).catch(() => {}),
     ]);
 
     if (skipped) return;
@@ -265,11 +314,16 @@
     viewportObserver.observe(cv);
 
     const at = ch => ({ x: map[ch].x / 100 * W, y: map[ch].y / 100 * H });
-    const chars = name.toUpperCase().split("");
-    const nameFont = `700 ${W * 0.034}px Cinzel, serif`;
-    g.font = nameFont;
-    const maxNameWidth = W * 0.59;
-    const bannerWidth = Math.min(g.measureText(chars.join("\u2009")).width, maxNameWidth) + W * 0.095;
+    const fullName = name.toUpperCase();
+    const chars = fullName.split("");
+    const nameSize = W * 0.034;
+    g.font = `${fontWeight} ${nameSize}px ${fontFamily}`;
+    g.letterSpacing = `${nameSize * tracking}px`;
+    const nameMetrics = g.measureText(fullName);
+    const nameBaseline = (H + nameMetrics.actualBoundingBoxAscent - nameMetrics.actualBoundingBoxDescent) / 2;
+    const maxNameWidth = W * 0.49;
+    const bannerWidth = Math.min(nameMetrics.width, maxNameWidth) + W * 0.095;
+    const bannerHeight = H * 0.075;
     const bannerLeft = (W - bannerWidth) / 2;
     const banner = g.createLinearGradient(bannerLeft, 0, bannerLeft + bannerWidth, 0);
     banner.addColorStop(0, "rgba(23, 13, 8, 0)");
@@ -278,10 +332,10 @@
     banner.addColorStop(1, "rgba(23, 13, 8, 0)");
 
     let pos = { x: W * 0.5, y: H * 0.55 };
-    const shown = [];
+    let shown = "";
 
     // ── Initialise atmosphere ──────────────────────────────────────────────
-    const smoke = createSmokeTexture();
+    const smoke = (smokeTexture ??= createSmokeTexture());
     const glow = createGlowTexture();
     const lens = createLensTexture();
     const startedAt = performance.now();
@@ -296,6 +350,15 @@
       // 2. Live atmosphere (smoke + candles) — drawn over the board
       drawSmoke(g, W, H, smoke, time);
       drawCandles(g, W, H, glow, time);
+
+      // Center the reveal on the viewport while the moving lens stays in front.
+      if (shown.length) {
+        g.fillStyle = banner;
+        g.fillRect(bannerLeft, (H - bannerHeight) / 2, bannerWidth, bannerHeight);
+        g.textAlign = "center";
+        g.fillStyle = ink;
+        g.fillText(shown, W / 2, nameBaseline, maxNameWidth);
+      }
 
       // 3. Planchette
       const bottomScale = (visibleBottom - H * 0.01 - pos.y) / (ph * (1 - LENS_Y));
@@ -337,16 +400,6 @@
       g.strokeStyle = "#e9c77b";
       g.lineWidth = W * 0.0026;
       g.stroke();
-
-      // 5. Name banner
-      if (shown.length) {
-        g.fillStyle = banner;
-        g.fillRect(bannerLeft, H * 0.519, bannerWidth, H * 0.068);
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillStyle = "#ffe2a0";
-        g.fillText(shown.join("\u2009"), W / 2, H * 0.553, maxNameWidth);
-      }
     }
 
     // ── rAF loop helper ────────────────────────────────────────────────────
@@ -401,7 +454,7 @@
         } else {
           await animate(400 * k, () => { if (!reducedMotion) draw(); });
         }
-        shown.push(ch);
+        shown += ch;
         draw();
       }
 
@@ -417,5 +470,5 @@
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
-  window.GhostFX = { spell, skip, cutGhost };
+  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke };
 })();

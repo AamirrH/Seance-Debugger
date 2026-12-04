@@ -3,30 +3,31 @@
 Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser, and tests are unchanged. Only `public/` is rebuilt.
 
 ## Status: In progress
-- [x] Screen 1 (Upload) — built in `public/index-new.html` + `public/app-new.js`
+- [x] Screen 1 (Upload) — parchment intake with sideways smoke, candle flicker, and quill sway
 - [x] Screen 2 (Ouija) — animation owned by `public/ghost-fx.js` (`GhostFX.spell`)
-- [x] Screen 2 visual polish — time-based smoke, clearer magnifier and name, and reduced-motion support
+- [x] Screen 2 visual polish — sideways smoke, candle flicker, a centered name reveal, a contact heading, and reduced-motion support
 - [x] Screen 3 (Terminal) — built; ghost cutout via `GhostFX.cutGhost()`
+- [x] Ghost Codex identity, error summary, and cited chat carried through the whole session
 - [x] `public/ghost-fx.js` — single-canvas Ouija engine + planchette/ghost cutout
 - [x] `public/letterMap.json` — calibrated letter positions (from `ouija-fix/letterMap.json`)
-- [ ] Screen 1 visual polish (currently functional but plain)
 - [ ] Calibration tool (`/calibrate.html`) — manual recalibration support
 
 ## Global rules
 - Exactly one screen is visible at a time. Inactive screens use `display: none`.
 - Each screen uses the viewport treatment defined in its requirements. No rounded card, no outer glow.
 - No emoji anywhere in the UI or in ghost replies.
-- Fonts: Cinzel for headings, IBM Plex Mono for body and terminal text.
+- Use IBM Plex Mono for headings, controls, canvas text, output, and calibration tools.
 - Use the existing images in `public/assets/`. Do not create replacement artwork.
 
 ## Screen 1: Upload (`#screen-upload`)
-- Plain near-black background with faint radial-gradient mist. NO Ouija board, planchette or ghost.
-- Centered: title ("Terminal Ghost Debugger"), one drop zone labelled **Bury a crash**, a paste textarea, a **Summon** button, and 3 small sample links.
-- On submit, calls `POST /api/seance`, shows a short loading line, then fades to black and opens Screen 2.
+- `upload.png` covers the viewport. Keep the title, subtitle, **Lay your logs here** drop zone, file chooser, paste textarea, **Summon** button, and three sample links inside the parchment.
+- WHILE the upload screen is visible, THE SYSTEM SHALL carry distinct green wisps sideways across the foot of the image, flicker warm amber light over the four painted flames, and gently sway the quill feather around its join with the shaft. Keep the parchment and controls clear.
+- On successful submit to `POST /api/seance`, the candles gutter and the screen fades to black before opening Screen 2.
+- WHEN reduced motion is enabled, THE SYSTEM SHALL hold the smoke, candlelight, and quill still and open Screen 2 without the gutter and fade.
 - On error, stays on Screen 1 and shows the message.
 
 ## Screen 2: Ouija (`#screen-ouija`)
-- The HTML contains only the stage `div` and a **Skip** button (z-index ≥ 60).
+- The stage contains a **Contacting a spirit** heading centered near the top above the canvas. The Ouija screen advances automatically after the reveal and GOODBYE hold.
 - All animation content (board, planchette, magnifier, name banner) is mounted and unmounted by `GhostFX.spell(ouijaStage, ghostName)`.
 - `GhostFX.spell` draws on a single fixed viewport canvas at z-index 50. The artwork covers the viewport edge to edge, preserving its aspect ratio and cropping excess evenly.
 - **letterMap.json** holds calibrated `{x, y}` percentages for A–Z, 0–9, YES, NO, GOODBYE.
@@ -35,11 +36,11 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - The lens centre (not image centre) travels to each letter. Constants: `SIZE=0.24`, `LENS_X=0.493`, `LENS_Y=0.47`, `LENS_R=0.165`.
 - **Magnifier**: the circular lens shows the board at 1.2× zoom with a defined gold rim. Soft reflections stay near the edge so the active character stays legible.
 - **Timing**: travel 1,100 ms and hold 700 ms per letter, scaled together to cap the spelling sequence at 14 seconds. Each letter joins the name banner after its hold.
-- **Name banner**: warm ivory Cinzel text on a dark backing between the letters and number row. Size the backing for the full name first so it stays stable as letters appear.
-- WHILE the board is visible, THE SYSTEM SHALL blend soft green smoke near the lower edges and keep the central lettering readable. Wisps drift, expand, and fade with elapsed time so their speed stays consistent across refresh rates. Candle flicker stays aligned with the painted flames.
+- **Name banner**: warm ivory IBM Plex Mono on a dark backing centered horizontally and vertically in the viewport. The heading and name share the font family, weight, color, and relative letter spacing. Size the backing for the full name first so it stays stable as letters appear. Keep the moving lens in front of it.
+- Spell the `ghostName` returned by the session API. For a classified crash, this is the primary error's canonical Codex identity.
+- WHILE the board is visible, THE SYSTEM SHALL use the same sideways green smoke as the upload screen along the foot of the board and keep the central lettering readable. Wisps move and fade with elapsed time. Amber candle flicker stays aligned with the painted flames.
 - WHEN the final character has been revealed, THE SYSTEM SHALL move the lens to GOODBYE, fit the planchette within the lower edge while keeping the lens on target, continue the atmosphere through the 1.5 s hold, then remove the canvas.
 - WHEN reduced motion is enabled, THE SYSTEM SHALL hold the smoke and candlelight still and place the lens directly on each calibrated target.
-- WHEN Skip is activated with a pointer or keyboard, THE SYSTEM SHALL end the current scene and remove the canvas. Skip uses high-contrast text and a visible keyboard focus ring.
 - LLM in-depth analysis is pre-fetched (`prefetchAnalysis()`) while Screen 2 plays.
 
 ## Transition (Screen 2 → Screen 3)
@@ -52,8 +53,10 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - Layout: flex row inside the stage.
   - **Text column** (flex 60%): header (ghost name + service name), scrollable output `div`, fixed input row at bottom.
   - **Ghost column** (flex 35%): ghost `<img>` fills ~75% of stage height, vertically centred.
-- Ghost `<img>` src is replaced with the data-URL from `await GhostFX.cutGhost()` before the terminal is shown.
-- Ghost styles: `mix-blend-mode: screen`; no `filter`, no `box-shadow`, no background. No parent with `transform`, `opacity`, `filter`, or non-auto `z-index`.
+- The portrait appears when the terminal prints the summoned ghost's greeting. The green `GhostFX.cutGhost()` image is the fallback for a missing body or idle frame.
+- Display the summoned ghost, its primary classification, and any secondary errors with their evidence lines before the analysis.
+- Animated bodies use two registered frames with a 120 ms crossfade and screen blending. The portrait reacts to input, response latency, typed text, and mood. Reduced motion disables portrait float, glitch, and shake.
+- To add a body, put aligned PNGs in `public/assets/<portrait>/` and set `portrait: "<portrait>"` on the relevant entries in `src/ghostCodex.ts`. Supply `idle.png`, `blink.png`, `listening.png`, `thinking.png`, `speakA.png`, `speakB.png`, `wail.png`, `sad.png`, and `confused.png`. Missing reaction frames use `idle.png`.
 - The planchette never appears on this screen.
 
 ## In-depth analysis on arrival
@@ -73,8 +76,9 @@ See `src/terminalCommands.ts` for the full command list (`help`, `autopsy`, `cau
 
 ## Acceptance criteria
 - Screenshots at 1920×1080 show no overlap between screens.
-- At 1920×1080 and 1366×768, spelling `PARCELGEIST` and `AISLE-9` puts each mapped character inside the magnifier. The name stays readable between the letter and number rows.
+- At 1920×1080 and 1366×768, individual smoke wisps move visibly sideways on both screens, the upload feather sways, and the controls fit on the parchment without window scrolling.
+- At 1920×1080 and 1366×768, spelling `PARCELGEIST` and `AISLE-9` puts each mapped character inside the magnifier. The revealed name is centered in the viewport and the contact heading stays near the top.
 - At 1920×900 and 1440×1080, the board artwork reaches all four edges of the viewport. The lens and planchette share the board's crop and keep their alignment.
 - The smoke drifts without visible bursts when wisps restart and continues through the GOODBYE hold. With reduced motion, the atmosphere stays static and the lens moves directly between characters.
 - The ghost and planchette have no rectangular black backgrounds.
-- Skip works at any point without leaving a stuck animation.
+- After GOODBYE, the canvas unmounts and the terminal opens automatically.

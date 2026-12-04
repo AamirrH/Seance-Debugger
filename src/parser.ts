@@ -72,8 +72,10 @@ function tryParseJSON(raw: string): ParsedLine | null {
           ? new Date(obj.time).toISOString()
           : String(obj.time)
         : obj.timestamp ?? obj["@timestamp"] ?? null;
-    const source = obj.name ?? obj.service ?? obj.logger ?? null;
-    const message = obj.msg ?? obj.message ?? obj.MESSAGE ?? JSON.stringify(obj);
+    const sourceField = obj.name ?? obj.service ?? obj.logger;
+    const source = typeof sourceField === "string" ? sourceField : null;
+    const messageField = obj.msg ?? obj.message ?? obj.MESSAGE ?? obj;
+    const message = typeof messageField === "string" ? messageField : JSON.stringify(messageField);
     return { lineNo: 0, timestamp, level, source, message, raw, isStackFrame: false };
   } catch {
     return null;

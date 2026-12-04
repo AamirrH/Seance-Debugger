@@ -13,9 +13,6 @@
   --dim: #333345;
   --panel-bg: rgba(10, 10, 20, 0.88);
   
-  --font-heading: 'Cinzel', serif;
-  --font-mono: 'IBM Plex Mono', monospace;
-  
   --radius: 4px;
   --transition: 0.3s ease;
 }
@@ -65,7 +62,6 @@ html, body {
   overflow: hidden;
   --ink: #311d12;
   --ink-red: #671e1b;
-  --ink-serif: 'IM Fell English', Georgia, serif;
 }
 
 .upload-scene {
@@ -89,7 +85,7 @@ html, body {
   justify-content: center;
   gap: clamp(0.45rem, 1.25dvh, 0.95rem);
   color: var(--ink);
-  font: 1rem/1.25 var(--ink-serif);
+  font: 1rem/1.25 var(--font-mono);
   text-align: center;
 }
 
@@ -99,7 +95,7 @@ html, body {
 }
 
 .upload-title {
-  font: 700 clamp(1.5rem, 4.3dvh, 2.75rem)/1.1 var(--font-heading);
+  font: 700 clamp(1.5rem, 4.3dvh, 2.75rem)/1.1 var(--font-mono);
   text-wrap: balance;
 }
 
@@ -129,7 +125,7 @@ html, body {
 }
 
 .drop-label {
-  font: 700 clamp(1rem, 2.4dvh, 1.375rem)/1.2 var(--font-heading);
+  font: 700 clamp(1rem, 2.4dvh, 1.375rem)/1.2 var(--font-mono);
 }
 
 .drop-browse,
@@ -190,7 +186,7 @@ html, body {
   box-shadow: inset 0 2px 2px #ad5042, inset 0 -3px 4px #521410,
     0 3px 5px #44210f55;
   color: #fff1d5;
-  font: 700 1rem/1.2 var(--font-heading);
+  font: 700 1rem/1.2 var(--font-mono);
   letter-spacing: 0.08em;
   text-shadow: 0 1px #3a100b;
   cursor: pointer;
@@ -218,6 +214,7 @@ html, body {
 
 .sample-link {
   color: inherit;
+  letter-spacing: -0.012em;
 }
 
 .sample-link:hover {
@@ -239,6 +236,7 @@ html, body {
   color: var(--ink-red);
 }
 
+.upload-quill,
 .upload-candle,
 .upload-mist,
 #upload-blackout {
@@ -246,10 +244,30 @@ html, body {
   pointer-events: none;
 }
 
+.upload-quill {
+  inset: 0;
+  background: inherit;
+  mask-image:
+    radial-gradient(ellipse 5.9% 13% at 72% 2%, #000 58%, transparent),
+    radial-gradient(ellipse 5% 10.2% at 75.5% 10.4%, #000 58%, transparent),
+    radial-gradient(ellipse 4.5% 8.9% at 78.7% 17.5%, #000 52%, transparent),
+    radial-gradient(ellipse 3% 5.8% at 80.7% 22.4%, #000 48%, transparent);
+  transform-origin: 82% 24.7%;
+  animation: upload-quill-breeze 5.8s ease-in-out infinite;
+}
+
+@keyframes upload-quill-breeze {
+  0%, 100% { transform: rotate(0deg); }
+  23% { transform: rotate(-0.96deg); }
+  43% { transform: rotate(0.23deg); }
+  70% { transform: rotate(0.68deg); }
+  87% { transform: rotate(-0.19deg); }
+}
+
 .upload-candle {
   top: var(--y);
   left: var(--x);
-  width: 13%;
+  width: 16%;
   aspect-ratio: 1;
   translate: -50% -50%;
 }
@@ -262,8 +280,8 @@ html, body {
 }
 
 .upload-candle::before {
-  background: radial-gradient(circle, #ffd68e93, #ffa74029 37%, transparent 68%);
-  opacity: 0.55;
+  background: radial-gradient(circle, #ffe0a6cf, #fba44078 27%, #e580252e 51%, transparent 70%);
+  opacity: 0.58;
   animation: upload-flicker var(--flicker) var(--phase) ease-in-out infinite;
 }
 
@@ -273,26 +291,19 @@ html, body {
 }
 
 @keyframes upload-flicker {
-  0%, 100% { opacity: 0.52; transform: scale(0.98); }
-  17% { opacity: 0.72; transform: scale(1.11); }
-  31% { opacity: 0.39; transform: scale(0.9); }
-  39% { opacity: 0.59; transform: scale(1.04); }
-  68% { opacity: 0.48; transform: scale(0.95); }
-  86% { opacity: 0.67; transform: scale(1.07); }
+  0%, 100% { opacity: 0.55; transform: scale(0.97); }
+  16% { opacity: 0.96; transform: scale(1.2); }
+  31% { opacity: 0.23; transform: scale(0.79); }
+  43% { opacity: 0.73; transform: scale(1.1); }
+  66% { opacity: 0.42; transform: scale(0.91); }
+  84% { opacity: 0.91; transform: scale(1.15); }
 }
 
 .upload-mist {
-  inset: 80% -10% -8%;
-  background:
-    radial-gradient(ellipse at 24% 82%, #72877c50, transparent 58%),
-    radial-gradient(ellipse at 68% 70%, #9da69c4a, transparent 59%),
-    radial-gradient(ellipse at 85% 91%, #677a705e, transparent 53%);
-  animation: upload-mist 22s ease-in-out infinite alternate;
-}
-
-@keyframes upload-mist {
-  from { transform: translateX(-6%) scaleY(0.85); opacity: 0.42; }
-  to { transform: translateX(7%) scaleY(1.02); opacity: 0.72; }
+  inset: auto 0 0;
+  width: 100%;
+  height: 25%;
+  mask-image: linear-gradient(transparent, #000 22%);
 }
 
 #upload-blackout {
@@ -331,9 +342,9 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #screen-upload .upload-quill,
   #screen-upload .upload-candle::before,
   #screen-upload .upload-candle::after,
-  #screen-upload .upload-mist,
   #screen-upload #upload-blackout {
     animation: none;
   }
@@ -347,8 +358,30 @@ html, body {
    SCREEN 2: OUIJA
    ═══════════════════════════════════════════════════════════════════════════ */
 
-#screen-ouija .stage {
+#screen-ouija {
+  --ouija-font-weight: 700;
+  --ouija-tracking: 0.08em;
+  --ouija-ink: #ffe2a0;
   background: #000;
+}
+
+.ouija-contact {
+  position: fixed;
+  z-index: 55;
+  top: clamp(0.75rem, 2.8dvh, 1.9rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.5rem 1.7rem;
+  border-block: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #79542f 22%, #79542f 78%, transparent) 1;
+  background: linear-gradient(90deg, transparent, #170d08f2 16%, #170d08f2 84%, transparent);
+  color: var(--ouija-ink);
+  font: var(--ouija-font-weight) clamp(1rem, 2.1dvh, 1.25rem)/1.2 var(--font-mono);
+  letter-spacing: var(--ouija-tracking);
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .ouija-board {
@@ -431,7 +464,7 @@ html, body {
   top: 4%;
   left: 50%;
   transform: translateX(-50%);
-  font-family: var(--font-heading);
+  font-family: var(--font-mono);
   font-size: clamp(1.4rem, 3.5vw, 2.4rem);
   font-weight: 700;
   color: #d4af37;
@@ -459,34 +492,6 @@ html, body {
 .name-letter.revealed {
   opacity: 1;
   transform: translateY(0) scale(1);
-}
-
-/* ── Skip button — always above GhostFX layers (z-index > 50) ───────────── */
-.skip-btn {
-  position: absolute;
-  bottom: 4%;
-  right: 4%;
-  z-index: 60;
-  min-height: 44px;
-  padding: 0.5rem 0.9rem;
-  background: #21150e;
-  border: 1px solid #a47a42;
-  color: #ffe2a0;
-  font: 500 1rem/1.2 var(--font-mono);
-  letter-spacing: 0.06em;
-  border-radius: var(--radius);
-  cursor: pointer;
-  pointer-events: all;
-}
-
-.skip-btn:hover {
-  background: #3b2517;
-  border-color: #ffe2a0;
-}
-
-.skip-btn:focus-visible {
-  outline: 2px solid #ffe2a0;
-  outline-offset: 3px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -533,7 +538,7 @@ html, body {
 }
 
 .ghost-name-display {
-  font-family: var(--font-heading);
+  font-family: var(--font-mono);
   font-size: clamp(1.2rem, 2.5vw, 1.8rem);
   color: var(--amber);
   letter-spacing: 0.15em;
@@ -670,6 +675,43 @@ html, body {
   0%, 100% { transform: translateY(0); }
   25% { transform: translateY(-2%) translateX(-2%); }
   75% { transform: translateY(-2%) translateX(2%); }
+}
+
+/* Animate properties on the images so the column never isolates screen blending. */
+@property --portrait-fade { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --portrait-pulse { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --portrait-mix { syntax: "<number>"; inherits: false; initial-value: 0; }
+.ghost-column [hidden] { display: none; }
+.portrait-live {
+  --fade: 120ms;
+  --fade-ease: linear;
+  --portrait-fade: 1;
+  --portrait-pulse: 1;
+  animation: portrait-arrive 1.5s ease-out both, portrait-breathe 4s ease-in-out infinite;
+}
+.portrait-frame, .portrait-live::after {
+  position: absolute; inset: 12.5% 0; width: 100%; height: 75%;
+  pointer-events: none; mix-blend-mode: screen;
+}
+.portrait-frame {
+  --portrait-mix: 0;
+  object-fit: contain;
+  opacity: calc(var(--portrait-mix) * var(--portrait-fade) * var(--portrait-pulse));
+  scale: 1;
+  transition: --portrait-mix var(--fade) var(--fade-ease), scale var(--fade) var(--fade-ease);
+  animation: portrait-float 5s ease-in-out infinite;
+}
+.portrait-active { --portrait-mix: 1; }
+.portrait-wailing .portrait-frame { scale: 1.03; }
+.portrait-live::after { content: ""; background: var(--portrait-glitch, none) center / contain no-repeat; opacity: 0; }
+@keyframes portrait-arrive { from { --portrait-fade: 0; } }
+@keyframes portrait-breathe { 50% { --portrait-pulse: 0.93; } }
+@keyframes portrait-float { 50% { translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) {
+  .portrait-live { animation-name: portrait-arrive; }
+  .portrait-frame, .ghost-img { animation: none; }
+  .portrait-frame { transform: none !important; scale: none !important; }
+  .portrait-live::after { display: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

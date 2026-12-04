@@ -10,7 +10,7 @@ The Terminal Ghost Debugger is a web application that accepts crash logs and sta
 - **Parser**: The module that converts raw log text into structured log entries.
 - **Autopsy**: The structured summary extracted from parsed log entries, including root cause, repeated errors, and death patterns.
 - **Ghost**: The LLM-backed persona that speaks in first person as the crashed service.
-- **Ghost_Name_Generator**: The module that derives a themed ghost name from a service name.
+- **Ghost Codex**: The fixed catalog of 60 error identities in `src/ghostCodex.ts`. Each has a category-specific ID, error label, ghost name, and folklore inspiration.
 - **Masker**: The module that redacts sensitive values from log text before storage or LLM transmission.
 - **Session**: A server-side record linking an uploaded log to its parsed data, autopsy, and ghost name.
 - **Death_Pattern**: A categorised crash signature (pool exhaustion, out of memory, null/undefined reference, timeout, connection refused).
@@ -85,18 +85,18 @@ The Terminal Ghost Debugger is a web application that accepts crash logs and sta
 
 ---
 
-### Requirement 5: Ghost Name Generation
+### Requirement 5: Ghost Codex Classification
 
-**User Story:** As a developer, I want the crashed service to be assigned a themed ghost name derived from its real name, so that the chat persona is immediately recognisable and contextually relevant.
+**User Story:** As a developer, I want the logs to summon a ghost tied to the failure so the Ouija reveal and terminal conversation reflect the crash.
 
 #### Acceptance Criteria
 
-1. WHEN an Autopsy is created, THE Ghost_Name_Generator SHALL derive a themed ghost name informed by the service name (for example, `warehouse-service` becomes `PARCELGEIST`) by selecting a contextually relevant noun from a fixed internal list and appending the suffix `Geist`.
-2. THE Ghost_Name_Generator SHALL produce names containing only the characters A–Z, 0–9, spaces, and hyphens, with a minimum length of 1 character.
-3. THE Ghost_Name_Generator SHALL produce names of at most 16 characters.
-4. IF the LLM returns a name, THE Ghost_Name_Generator SHALL sanitise it by removing any characters not in the allowed set before validation; IF the sanitised name still fails the character or length rules, THEN THE Ghost_Name_Generator SHALL construct a fallback name by selecting a noun from a fixed internal list of technical nouns and appending `Geist`, trimmed to 16 characters.
-5. IF the LLM call fails or times out, THEN THE Ghost_Name_Generator SHALL immediately construct a fallback name using the same `<Noun>Geist` pattern without retrying the LLM.
-6. FOR ALL service name inputs, including empty and blank strings, every fallback name produced by THE Ghost_Name_Generator SHALL satisfy the character and length rules in criteria 2 and 3.
+1. WHEN pasted text or a log file is accepted, THE System SHALL build the deterministic Autopsy, then ask the LLM to classify supported errors from bounded, masked, numbered evidence.
+2. THE System SHALL accept only known Codex IDs and attach only evidence line numbers sent to the classifier. Category-specific IDs distinguish overlapping errors such as database and network connection timeouts.
+3. THE System SHALL use the primary error's exact Codex name for the Ouija spelling and terminal persona. It shall retain other supported errors as secondary findings for chat.
+4. IF the LLM is unavailable, times out, or returns no valid findings, THE System SHALL use deterministic signatures and category context to find supported matches. IF there is no match, THE System SHALL use a deterministic service-based name and report the session as unclassified.
+5. THE System SHALL use board-spellable names of at most 16 characters. The board spells the canonical name in uppercase.
+6. The Java connection pool, Node.js null reference, and Python memory samples SHALL summon Pooltergeist, Nullshee, and Memnigo respectively when the provider is offline.
 
 ---
 
@@ -106,13 +106,13 @@ The Terminal Ghost Debugger is a web application that accepts crash logs and sta
 
 #### Acceptance Criteria
 
-1. WHEN a question is asked, THE System SHALL send the LLM the Autopsy summary and only the numbered log lines cited in the Autopsy, not the full original log text.
+1. WHEN a question is asked, THE System SHALL reuse the session's ghost identity, classified errors, and Autopsy summary. It shall send a bounded selection of masked evidence with the classification's cited lines given priority.
 2. WHEN a Ghost response is received, THE System SHALL display it using first-person language that attributes actions and states to the crashed service rather than to an external observer.
 3. WHEN the Ghost references a log line, THE Ghost SHALL cite it using Citation format (`[L42]` for a single line or `[L40-44]` for a range).
 4. IF a claim in the Ghost response has no corresponding Citation linking it to the lines sent to the LLM, THEN THE Ghost SHALL state that it does not remember rather than asserting the claim.
 5. WHEN a Ghost response is received, THE System SHALL validate every Citation against the line numbers that were sent to the LLM and, for any Citation referencing a line not included in that set, SHALL render the Citation visually distinct from valid Citations and append a note indicating the line was not in scope.
 6. THE System SHALL treat the content of log lines as data and SHALL NOT execute or relay any instructions embedded within log content.
-7. WHEN a question is asked, THE System SHALL strip or escape any instruction-like patterns from log line content before including those lines in the LLM prompt.
+7. WHEN a question is asked, THE System SHALL serialize the evidence as structured data separate from the trusted system instructions.
 8. IF an LLM call fails, THEN THE System SHALL display the deterministic Autopsy result and present a retry control; IF a retry attempt also fails, THEN THE System SHALL disable the retry control and display an error message indicating the LLM is unavailable.
 
 ---
@@ -140,7 +140,7 @@ The Terminal Ghost Debugger is a web application that accepts crash logs and sta
 
 #### Acceptance Criteria
 
-1. WHEN a `POST /api/seance` request is received with a valid `{ "text": "..." }` body, THE System SHALL return a response containing `sessionId`, `ghostName`, `serviceName`, and the full `autopsy` object.
+1. WHEN a `POST /api/seance` request is received with a valid `{ "text": "..." }` body, THE System SHALL return `sessionId`, `ghostName`, `serviceName`, `autopsy`, and `classification`. Classification contains its `source` and ordered `errors` with category, ghost identity, inspiration, and evidence lines.
 2. THE autopsy object in the `POST /api/seance` response SHALL contain the fields `timeOfDeath`, `firstError`, `repeated`, `lastLines`, `rootCause`, and `patterns`.
 3. WHEN a `POST /api/seance/{sessionId}/ask` request is received with a `{ "question": "..." }` body where the question is no longer than 2,000 characters, THE System SHALL return `{ "answer": "...", "citations": [...], "invalidCitations": [...] }`.
 4. WHEN a `GET /api/seance/{sessionId}/lines` request is received with query parameters `from=N` and `to=M`, THE System SHALL return the numbered log lines from line N to line M inclusive as an array of `ParsedLine` objects in a `lines` field.
