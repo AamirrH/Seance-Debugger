@@ -91,9 +91,10 @@
 
     async function play() {
       clearTimeout(pauseTimer);
+      const alreadyPlaying = playingRequested && !audio.paused;
       playingRequested = true;
       const context = resumeAudioContext();
-      if (!context) return;
+      if (!context || alreadyPlaying) return;
       try {
         if (!gain) {
           gain = context.createGain();
