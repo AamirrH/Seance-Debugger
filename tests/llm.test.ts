@@ -41,6 +41,12 @@ describe("LLM transport", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("expands the default OpenAI model alias when using OpenRouter", () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-router-key");
+    vi.stubEnv("LLM_MODEL", "gpt-4o-mini");
+    expect(readLLMConfig().model).toBe("openai/gpt-4o-mini");
+  });
+
   it.each([401, 402, 429])("reports HTTP %s with a safe message", async status => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-router-key");
     fetchMock.mockResolvedValue(new Response("private upstream details", { status }));

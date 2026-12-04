@@ -47,7 +47,8 @@ export function readLLMConfig() {
   const model = process.env.LLM_MODEL?.trim()
     || (provider === "openrouter" ? process.env.OPENROUTER_MODEL?.trim() : undefined)
     || DEFAULT_MODELS[provider];
-  return { provider, key, model };
+  const routedModel = provider === "openrouter" && model === DEFAULT_MODELS.openai ? DEFAULT_MODELS.openrouter : model;
+  return { provider, key, model: routedModel };
 }
 
 function providerError(status: number | string | undefined): LLMError {
