@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { askGhost } from "../src/ghostChat";
 import { codexError, GHOST_CODEX } from "../src/ghostCodex";
 import { callLLM } from "../src/llm";
@@ -6,7 +6,10 @@ import { maskSecrets } from "../src/masker";
 import { buildAutopsy, parseLog } from "../src/parser";
 import type { SeanceSession } from "../src/types";
 
-vi.mock("../src/llm.js", () => ({ callLLM: vi.fn() }));
+vi.mock("../src/llm.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/llm")>(),
+  callLLM: vi.fn(),
+}));
 
 const lines = parseLog(maskSecrets("ERROR PostgreSQL connection timed out token=example-secret\nERROR HTTP 503 Service Unavailable"));
 const { serviceName, ...autopsy } = buildAutopsy(lines);
@@ -21,6 +24,11 @@ const session: SeanceSession = {
   lines,
   createdAt: new Date(),
 };
+
+beforeEach(() => {
+  session.chatHistory = [];
+  vi.mocked(callLLM).mockReset();
+});
 
 describe("Codex ghost chat", () => {
   it("carries the chosen ghost and errors into analysis and subsequent questions", async () => {
@@ -47,5 +55,32 @@ describe("Codex ghost chat", () => {
     expect(await askGhost("What happened?", session)).toMatchObject({
       citations: [1, 2, 3], invalidCitations: [2, 3],
     });
+  });
+
+  it("sets the portrait mood and grounds follow-ups in a bounded, redacted history", async () => {
+    const llm = vi.mocked(callLLM);
+    llm.mockResolvedValue('{"answer":"I saw the database connection time out [L1].","mood":"sad"}');
+    expect(await askGhost("What happened? token=demo-question-secret", session)).toMatchObject({ mood: "sad", citations: [1] });
+    expect(JSON.parse(llm.mock.calls[0][0]).question).not.toContain("demo-question-secret");
+    expect(llm.mock.calls[0][1]?.systemPrompt).toContain("Answer greetings naturally");
+    for (const prompt of ["Why?", "Where?", "When?", "Can I fix it?", "How?"]) await askGhost(prompt, session);
+    const { recentConversation } = JSON.parse(llm.mock.calls[5][0]);
+    expect(recentConversation).toHaveLength(4);
+    expect(recentConversation[3].question).toBe("Can I fix it?");
+    expect(session.chatHistory).toHaveLength(4);
+  });
+
+  it("uses neutral mood for invalid mood labels and prose-only replies", async () => {
+    const llm = vi.mocked(callLLM);
+    llm.mockResolvedValueOnce('```json\n{"answer":"I am still here.","mood":"surprised"}\n```');
+    llm.mockResolvedValueOnce("I can revisit those logs.");
+    expect(await askGhost("Hey", session)).toMatchObject({ answer: "I am still here.", mood: "neutral" });
+    expect(await askGhost("Are you there?", session)).toMatchObject({ answer: "I can revisit those logs.", mood: "neutral" });
+  });
+
+  it("lets the API use parsed evidence when structured replies are unusable", async () => {
+    vi.mocked(callLLM).mockResolvedValueOnce('{"mood":"angry"}');
+    await expect(askGhost("What happened?", session)).rejects.toMatchObject({ code: "response" });
+    expect(session.chatHistory).toEqual([]);
   });
 });

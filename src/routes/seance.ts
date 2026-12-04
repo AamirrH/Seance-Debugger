@@ -5,6 +5,7 @@ import { parseLog, buildAutopsy } from "../parser.js";
 import { classifyGhostErrors } from "../ghostClassifier.js";
 import { deterministicName } from "../ghostName.js";
 import { askGhost } from "../ghostChat.js";
+import { LLMError } from "../llm.js";
 import { saveSession, getSession, deleteSession } from "../sessionStore.js";
 import { SAMPLE_CRASHES } from "../sampleCrashes.js";
 import { parseTerminalInput, HELP_TEXT } from "../terminalCommands.js";
@@ -196,21 +197,23 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
   try {
     const response = await askGhost(question, session, isAnalysis);
     res.json(response);
-  } catch {
+  } catch (error) {
     // LLM failed — return deterministic autopsy with retry hint
+    const providerNotice = error instanceof LLMError ? error.message : "The chat model could not complete the reply.";
     const { rootCause, firstError, patterns } = session.autopsy;
     const primary = session.classification?.errors[0];
     const answer = [
-      `The chat model is unavailable. Here is the recorded evidence for ${session.ghostName}.`,
+      providerNotice,
+      `Here is the recorded evidence for ${session.ghostName}.`,
       primary ? `${primary.category} / ${primary.error} ${primary.lines.map(n => `[L${n}]`).join(" ")}` : "",
       `Root cause: ${rootCause ?? "unknown"}`,
-      firstError ? `First error at L${firstError.lineNo}: ${firstError.message}` : "",
+      firstError ? `First error at [L${firstError.lineNo}]: ${firstError.message}` : "",
       patterns.length > 0 ? `Patterns: ${patterns.map((p) => p.pattern).join(", ")}` : "",
       `\nRetry by asking your question again.`,
     ].filter(Boolean).join("\n");
 
     const citations = [...new Set([...(primary?.lines ?? []), ...(firstError ? [firstError.lineNo] : [])])];
-    res.json({ answer, citations, invalidCitations: [], llmFailed: true });
+    res.json({ answer, citations, invalidCitations: [], llmFailed: true, providerNotice, mood: "confused" });
   }
 });
 
