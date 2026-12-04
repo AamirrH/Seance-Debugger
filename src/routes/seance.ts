@@ -190,10 +190,7 @@ router.post("/:id/ask", async (req: Request, res: Response): Promise<void> => {
   }
 
   // Ghost question (F4)
-  // Detect the structured opening analysis question (pre-fetched during Ouija screen)
-  const normalizedQuestion = question.toLowerCase();
-  const isAnalysis = req.body?.mode === "analysis"
-    || (normalizedQuestion.includes("who i was") && normalizedQuestion.includes("what killed me"));
+  const isAnalysis = req.body?.mode === "analysis";
   try {
     const response = await askGhost(question, session, isAnalysis);
     res.json(response);
