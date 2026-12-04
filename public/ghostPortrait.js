@@ -3,6 +3,52 @@
 const PORTRAIT_MOUTHS = new Set(["speakA", "speakB"]);
 const PORTRAIT_MOODS = new Set(["wail", "sad", "confused"]);
 
+function loadPortraitImage(src) {
+  const image = new Image();
+  image.src = src;
+  return image.decode().then(() => image, () => null);
+}
+
+async function loadBansheeSheet() {
+  const sheet = await loadPortraitImage("/assets/banshee/sprite-sheet.png");
+  if (!sheet) return null;
+
+  // Crop above the captions and register each face to a common eye position.
+  const columns = [0, 680, 1359, 2048];
+  const rows = [[0, 652], [707, 1310], [1370, 1970]];
+  const poses = [
+    ["idle", 373, 276], ["blink", 1038, 268], ["listening", 1699, 268],
+    ["thinking", 374, 928], ["speakA", 1033, 921], ["speakB", 1699, 920],
+    ["wail", 374, 1578], ["sad", 1032, 1568], ["confused", 1688, 1567],
+  ];
+
+  const frames = await Promise.all(poses.map(async ([name, eyeX, eyeY], index) => {
+    const column = index % 3;
+    const left = columns[column];
+    const [top, bottom] = rows[Math.floor(index / 3)];
+    const width = columns[column + 1] - left;
+    const height = bottom - top;
+    const canvas = document.createElement("canvas");
+    canvas.width = 800;
+    canvas.height = 700;
+    const ctx = canvas.getContext("2d");
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const y = 282 - eyeY + top;
+    ctx.drawImage(sheet, left, top, width, height, 400 - eyeX + left, y, width, height);
+    const hem = y + height;
+    const mist = ctx.createLinearGradient(0, hem - 40, 0, hem);
+    mist.addColorStop(0, "transparent");
+    mist.addColorStop(1, "black");
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, hem - 40, canvas.width, 40);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    if (!blob) return [name, null];
+    const src = URL.createObjectURL(blob);
+    return [name, (await loadPortraitImage(src))?.src];
+  }));
+  return Object.fromEntries(frames);
+}
+
 class GhostPortrait {
   constructor(column) {
     this.column = column;
@@ -17,11 +63,13 @@ class GhostPortrait {
     this.frames = {};
     if (!/^[a-z0-9-]+$/.test(folder || "")) return;
     const generation = this.generation;
-    const load = async name => {
-      const img = new Image();
-      img.src = `/assets/${folder}/${name}.png`;
-      return img.decode().then(() => img.src, () => null);
-    };
+    if (folder === "banshee") {
+      const poses = await (this.bansheeFrames ??= loadBansheeSheet());
+      if (generation !== this.generation) return;
+      if (poses?.idle) { this.frames = poses; return; }
+      this.bansheeFrames = undefined;
+    }
+    const load = async name => (await loadPortraitImage(`/assets/${folder}/${name}.png`))?.src;
     const idle = await load("idle");
     if (!idle || generation !== this.generation) return;
     this.frames.idle = idle;
