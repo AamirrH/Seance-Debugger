@@ -7,6 +7,7 @@
  * Public API  (window.GhostFX):
  *   spell(container, ghostName) → Promise<void>
  *   prepareSlideAudio()
+ *   createUploadAmbience(audio) → { play, stop }
  *   playDeskSmoke(canvas) → () => void
  *   skip()
  *   cutGhost(src?) → Promise<string>
@@ -39,7 +40,7 @@
   let skipped      = false;
   let ghostDataURL = null;
   let smokeTexture;
-  let slideContext, slideBuffer, slideLoading, slideSource;
+  let audioContext, slideBuffer, slideLoading, slideSource;
 
   // ══════════════════════════════════════════════════════════════════════════
   // HELPERS
@@ -61,30 +62,75 @@
     return { c, g: ctx, d: ctx.getImageData(0, 0, c.width, c.height) };
   }
 
-  function prepareSlideAudio() {
+  function resumeAudioContext() {
     const Context = window.AudioContext || window.webkitAudioContext;
-    if (!Context || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!Context) return;
     try {
-      slideContext ??= new Context();
-      if (slideContext.state !== "running") void slideContext.resume().catch(() => {});
+      audioContext ??= new Context();
+      if (audioContext.state !== "running") void audioContext.resume().catch(() => {});
+      return audioContext;
     } catch { return; }
-    if (slideBuffer || slideLoading) return;
+  }
+
+  function createUploadAmbience(audio) {
+    let gain, pauseTimer;
+    let playingRequested = false;
+
+    function fadeTo(volume, seconds) {
+      const now = audioContext.currentTime;
+      const level = gain.gain.value;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(seconds ? level : volume, now);
+      if (seconds) gain.gain.linearRampToValueAtTime(volume, now + seconds);
+    }
+
+    async function play() {
+      clearTimeout(pauseTimer);
+      playingRequested = true;
+      const context = resumeAudioContext();
+      if (!context) return;
+      try {
+        if (!gain) {
+          gain = context.createGain();
+          gain.gain.value = 0;
+          context.createMediaElementSource(audio).connect(gain).connect(context.destination);
+        }
+        await audio.play();
+        if (playingRequested) fadeTo(0.32, 0.45);
+      } catch { /* Audio is optional. */ }
+    }
+
+    function stop(fadeMs = 0) {
+      clearTimeout(pauseTimer);
+      playingRequested = false;
+      if (gain) fadeTo(0, fadeMs / 1000);
+      if (fadeMs && !audio.paused) pauseTimer = setTimeout(() => audio.pause(), fadeMs);
+      else audio.pause();
+    }
+
+    return { play, stop };
+  }
+
+  function prepareSlideAudio() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const context = resumeAudioContext();
+    if (!context || slideBuffer || slideLoading) return;
     slideLoading = fetch(SLIDE_SRC)
       .then(response => {
         if (!response.ok) throw new Error("Could not load planchette audio");
         return response.arrayBuffer();
       })
-      .then(bytes => slideContext.decodeAudioData(bytes))
+      .then(bytes => context.decodeAudioData(bytes))
       .then(buffer => { slideBuffer = buffer; })
       .catch(() => {})
       .finally(() => { slideLoading = undefined; });
   }
 
   function startSlideSound(remainingMs) {
-    if (!slideBuffer || slideContext?.state !== "running") return;
-    const source = slideContext.createBufferSource();
-    const gain = slideContext.createGain();
-    const start = slideContext.currentTime;
+    if (!slideBuffer || audioContext?.state !== "running") return;
+    const source = audioContext.createBufferSource();
+    const gain = audioContext.createGain();
+    const start = audioContext.currentTime;
     const duration = remainingMs / 1000;
     const end = start + duration;
     const fade = Math.min(0.025, duration / 3);
@@ -94,7 +140,7 @@
     gain.gain.linearRampToValueAtTime(0.55, start + fade);
     gain.gain.setValueAtTime(0.55, end - fade);
     gain.gain.linearRampToValueAtTime(0, end);
-    source.connect(gain).connect(slideContext.destination);
+    source.connect(gain).connect(audioContext.destination);
     source.onended = () => {
       if (slideSource === source) slideSource = undefined;
       source.disconnect();
@@ -544,5 +590,5 @@
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
-  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke, playCrtSmoke, prepareSlideAudio };
+  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke, playCrtSmoke, prepareSlideAudio, createUploadAmbience };
 })();

@@ -37,6 +37,10 @@ const uploadLoading  = document.getElementById("upload-loading");
 const uploadFilename = document.getElementById("upload-filename");
 const uploadBlackout = document.getElementById("upload-blackout");
 const uploadMist     = document.getElementById("upload-mist");
+const ambienceToggle = document.getElementById("upload-ambience-toggle");
+const ambienceStatus = document.getElementById("upload-ambience-status");
+const uploadAmbience = GhostFX.createUploadAmbience(document.getElementById("upload-ambience"));
+let ambienceEnabled = null;
 
 const screenOuija    = document.getElementById("screen-ouija");
 const ouijaStage     = document.getElementById("ouija-stage");
@@ -63,6 +67,8 @@ function showScreen(screen) {
   stopSmoke = undefined;
   if (screen === screenUpload) stopSmoke = GhostFX.playDeskSmoke(uploadMist);
   if (screen === screenTerminal) stopSmoke = GhostFX.playCrtSmoke(terminalMist);
+  if (screen === screenUpload && ambienceEnabled) void uploadAmbience.play();
+  if (screen !== screenUpload) uploadAmbience.stop();
 }
 
 function showUploadError(msg) { uploadError.textContent = msg; uploadError.hidden = false; }
@@ -81,6 +87,24 @@ function escapeHtml(str) {
 // ══════════════════════════════════════════════════════════════════════════════
 // SCREEN 1: UPLOAD
 // ══════════════════════════════════════════════════════════════════════════════
+
+function setAmbienceEnabled(enabled) {
+  ambienceEnabled = enabled;
+  ambienceToggle.setAttribute("aria-pressed", String(enabled));
+  ambienceStatus.textContent = enabled ? "on" : "off";
+  if (enabled) void uploadAmbience.play();
+  else uploadAmbience.stop();
+}
+
+function startAmbienceOnInteraction(event) {
+  if (ambienceEnabled !== null || ambienceToggle.contains(event.target)) return;
+  if (!event.isTrusted || navigator.userActivation?.isActive === false) return;
+  setAmbienceEnabled(true);
+}
+
+ambienceToggle.addEventListener("click", () => setAmbienceEnabled(!ambienceEnabled));
+screenUpload.addEventListener("click", startAmbienceOnInteraction);
+screenUpload.addEventListener("keydown", startAmbienceOnInteraction);
 
 dropZone.addEventListener("click", () => fileInput.click());
 dropZone.addEventListener("dragover", e => {
@@ -206,6 +230,7 @@ async function loadSample(id) {
 
 async function transitionToOuija(classification) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  uploadAmbience.stop(reducedMotion ? 0 : 400);
   if (!reducedMotion) {
     screenUpload.classList.add("upload-departing");
     await uploadBlackout.getAnimations()[0]?.finished.catch(() => {});
