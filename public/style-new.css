@@ -710,6 +710,13 @@ html, body {
   mask-size: 100% calc(400dvh / 941);
   mask-repeat: repeat-y;
 }
+@media (min-width: 769px) {
+  .portrait-phosphor .portrait-frame, .portrait-phosphor.portrait-live::after {
+    inset: 5% -17% 5% -13%;
+    width: 130%;
+    height: 90%;
+  }
+}
 .portrait-live::after { content: ""; background: var(--portrait-glitch, none) center / contain no-repeat; opacity: 0; }
 @keyframes portrait-arrive { from { --portrait-fade: 0; } }
 @keyframes portrait-breathe { 50% { --portrait-pulse: 0.93; } }
