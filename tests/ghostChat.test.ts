@@ -40,6 +40,7 @@ describe("Codex ghost chat", () => {
     for (const [prompt, options] of llm.mock.calls) {
       expect(options?.systemPrompt).toContain("You are Portbanshee");
       expect(options?.systemPrompt).toContain("Banshee");
+      expect(options?.systemPrompt).toContain("You were summoned by the primary error: Connection Timeout (Database & storage)");
       expect(JSON.parse(prompt).codexErrors).toEqual([
         { category: "Database & storage", error: "Connection Timeout", lines: [1] },
         { category: "API & HTTP errors", error: "503 Service Unavailable", lines: [2] },
@@ -47,6 +48,11 @@ describe("Codex ghost chat", () => {
       expect(prompt).toContain("[REDACTED]");
       expect(prompt).not.toContain("example-secret");
     }
+    const [analysis, followUp] = llm.mock.calls.map(([, options]) => options?.systemPrompt);
+    expect(analysis).toContain("Use these six sections in order");
+    expect(followUp).toContain("Answer only the current question");
+    expect(followUp).toContain("one or two short sentences");
+    expect(followUp).not.toContain("Use these six sections in order");
     expect(llm.mock.calls.map(([, options]) => options?.maxTokens)).toEqual([2048, 512]);
   });
 

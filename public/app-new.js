@@ -15,16 +15,12 @@
 let state = {
   sessionId:   null,
   ghostName:   null,
-  serviceName: null,
-  autopsy:     null,
-  classification: null,
   inputHistory: [],
   historyIdx:  -1,
 };
 
-let analysisFetchPromise = null;
 let seancePending = false;
-let portraitReady, analysisRendering;
+let portraitReady;
 
 // ══════════════════════════════════════════════════════════════════════════════
 // DOM REFS
@@ -47,7 +43,6 @@ const ouijaStage     = document.getElementById("ouija-stage");
 
 const screenTerminal   = document.getElementById("screen-terminal");
 const ghostNameDisplay = document.getElementById("ghost-name-display");
-const serviceDisplay   = document.getElementById("service-name-display");
 const terminalOutput   = document.getElementById("terminal-output");
 const terminalInput    = document.getElementById("terminal-input");
 const ghostImg         = document.getElementById("ghost-img");
@@ -148,15 +143,9 @@ async function startSeance(text) {
     setLoadingText(false);
     state.sessionId   = data.sessionId;
     state.ghostName   = data.ghostName;
-    state.serviceName = data.serviceName;
-    state.autopsy     = data.autopsy;
-    state.classification = data.classification;
-    portraitReady = portrait.prepare(state.classification?.errors[0]?.portrait);
+    portraitReady = portrait.prepare(data.classification?.errors[0]?.portrait);
 
-    // Start LLM fetch in parallel while Ouija plays
-    prefetchAnalysis();
-
-    await transitionToOuija();
+    await transitionToOuija(data.classification);
   } catch (err) {
     setLoadingText(false);
     showUploadError("Connection failed: " + err.message);
@@ -206,24 +195,10 @@ async function loadSample(id) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// PRE-FETCH ANALYSIS (fires while Ouija plays so it's ready on arrival)
-// ══════════════════════════════════════════════════════════════════════════════
-
-function prefetchAnalysis() {
-  analysisFetchPromise = fetch(`/api/seance/${state.sessionId}/ask`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: "Explain what happened in this crash and how to prevent it.", mode: "analysis" }),
-  })
-  .then(r => r.ok ? r.json() : null)
-  .catch(() => null);
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
 // SCREEN 2: OUIJA — delegated to GhostFX.spell()
 // ══════════════════════════════════════════════════════════════════════════════
 
-async function transitionToOuija() {
+async function transitionToOuija(classification) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reducedMotion) {
     screenUpload.classList.add("upload-departing");
@@ -250,14 +225,14 @@ async function transitionToOuija() {
   // Run the full Ouija animation; GhostFX mounts/unmounts its own DOM
   await GhostFX.spell(ouijaStage, state.ghostName || "GHOST");
 
-  await transitionToTerminal();
+  await transitionToTerminal(classification);
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // TRANSITION: OUIJA → TERMINAL  (candle flicker + CRT power-on)
 // ══════════════════════════════════════════════════════════════════════════════
 
-async function transitionToTerminal() {
+async function transitionToTerminal(classification) {
   // Fade to black
   transitionOverlay.hidden           = false;
   transitionOverlay.style.transition = "opacity 0.5s ease";
@@ -266,7 +241,6 @@ async function transitionToTerminal() {
 
   // Set up terminal screen while hidden
   ghostNameDisplay.textContent = state.ghostName   || "";
-  serviceDisplay.textContent   = state.serviceName || "";
 
   await portraitReady;
   if (!portrait.animated) {
@@ -292,79 +266,40 @@ async function transitionToTerminal() {
   transitionOverlay.style.clipPath   = "";
   transitionOverlay.style.opacity    = "1";
 
-  terminalInput.focus();
-  showCodexSummary();
+  printContactStatus(classification);
   portrait.show();
-  await showAnalysis();
+  terminalInput.focus();
+}
+
+function printContactStatus(classification) {
+  printSystem("Contact established.");
+  const errors = classification?.errors ?? [];
+  if (errors.length === 0) {
+    printSystem("The logs had no supported Codex match.");
+  }
+  const primaryLabel = classification?.source === "deterministic" ? "Log pattern match" : "Codex match";
+  errors.forEach(({ category, error, lines }, index) => {
+    const label = index === 0 ? primaryLabel : "Also detected";
+    const citations = lines.map(line => `[L${line}]`).join(" ");
+    printSystem(`${label} - ${category} / ${error} ${citations}`.trimEnd());
+  });
+  printSystem("Retrieving memories... ready.");
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SCREEN 3: TERMINAL
 // ══════════════════════════════════════════════════════════════════════════════
 
-function showCodexSummary() {
-  printSystem(`${state.ghostName} speaks for ${state.serviceName}.`);
-  const classification = state.classification;
-  if (!classification) return;
-  if (!classification.errors.length) {
-    printSystem("The logs had no supported Codex match.");
-    return;
-  }
-  const primaryLabel = classification.source === "deterministic" ? "Log pattern match" : "Codex match";
-  classification.errors.forEach(({ category, error, lines }, index) => {
-    const label = index === 0 ? primaryLabel : "Also detected";
-    printSystem(`${label} — ${category} / ${error} ${lines.map(line => `[L${line}]`).join(" ")}`);
-  });
-}
-
-async function showAnalysis() {
-  analysisRendering = true;
-  portrait.think();
-  try {
-    if (analysisFetchPromise) printSystem("Retrieving memories...");
-    const data = await analysisFetchPromise;
-    if (data?.answer && !data.llmFailed) {
-      await typewriterPrint(data.answer, data.invalidCitations || [], data.mood);
-    } else {
-      printSystem(data?.providerNotice || "Chat model unavailable. Showing the parsed evidence.");
-      await showDeterministicAnalysis();
-    }
-  } finally {
-    analysisRendering = false;
-  }
-}
-
-function showDeterministicAnalysis() {
-  const a = state.autopsy;
-  if (!a) return;
-  const lines = ["1. WHO I WAS", `   I was ${state.serviceName}.`, "2. MY FINAL MOMENTS"];
-  if (a.timeOfDeath) lines.push(`   I died at ${a.timeOfDeath}.`);
-  if (a.firstError) lines.push(`   First error at [L${a.firstError.lineNo}]: ${a.firstError.message}`);
-  lines.push("3. WHAT KILLED ME", `   ${a.rootCause || "Unknown."}`, "4. THE EVIDENCE");
-  for (const p of (a.patterns || [])) lines.push(`   ${p.pattern} at lines ${p.lines.join(", ")}`);
-  lines.push("5. HOW TO STOP IT HAPPENING AGAIN", "   Reconnect the LLM for specific recommendations. Type 'retry'.",
-    "6. WHAT I CANNOT REMEMBER", "   The LLM was unreachable.");
-  if (!portrait.animated) { lines.forEach(line => printGhost(line)); return; }
-  return typewriterPrint(lines.join("\n"), [], undefined, true);
-}
-
-async function typewriterPrint(text, invalidCitations, mood, parsedFallback = false) {
+async function typewriterPrint(text, invalidCitations, mood) {
   const lines = text.split("\n");
   if (!portrait.animated) {
     for (const line of lines) { printGhost(line, invalidCitations); await sleep(16); }
     animateGhost("speaking");
     return;
   }
-  const missing = lines.findIndex(line => line.startsWith("6. WHAT I CANNOT REMEMBER"));
-  const hasMissing = missing >= 0 && lines.slice(missing + 1).some(line => line.trim());
   const step = Math.max(1, Math.ceil(text.length / 550));
   portrait.speak();
-  for (const [index, line] of lines.entries()) {
-    if (parsedFallback && /^\d\. /.test(line)) {
-      if (line.startsWith("3. WHAT KILLED ME")) portrait.react("angry");
-      else if (index === missing && hasMissing) portrait.react("confused");
-      else portrait.speak();
-    }
+  for (const line of lines) {
     const body = printGhost("");
     const characters = Array.from(line);
     for (let i = step; i < characters.length + step; i += step) {
@@ -375,7 +310,7 @@ async function typewriterPrint(text, invalidCitations, mood, parsedFallback = fa
       await sleep(16);
     }
   }
-  portrait.finish(parsedFallback ? (hasMissing ? "confused" : "neutral") : mood);
+  portrait.finish(mood);
 }
 
 // ── Output helpers ─────────────────────────────────────────────────────────────
@@ -429,7 +364,6 @@ function animateGhost(cls) {
 terminalInput.addEventListener("input", () => portrait.listen());
 terminalInput.addEventListener("keydown", async e => {
   if (e.key === "Enter") {
-    if (analysisRendering) return;
     const val = terminalInput.value.trim();
     if (!val) return;
     terminalInput.value = "";
@@ -449,10 +383,6 @@ terminalInput.addEventListener("keydown", async e => {
 });
 
 async function handleInput(question) {
-  if (question.toLowerCase() === "retry") {
-    prefetchAnalysis(); await showAnalysis(); return;
-  }
-
   terminalInput.disabled = true;
   portrait.think();
   try {
@@ -489,9 +419,8 @@ function downloadMd(md) {
 
 function resetToUpload() {
   portrait.hide();
-  state = { sessionId: null, ghostName: null, serviceName: null, autopsy: null, classification: null,
+  state = { sessionId: null, ghostName: null,
             inputHistory: [], historyIdx: -1 };
-  analysisFetchPromise = null;
   terminalOutput.innerHTML = "";
   pasteText.value = "";
   setUploadFilename("");

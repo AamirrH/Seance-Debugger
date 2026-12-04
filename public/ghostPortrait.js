@@ -2,6 +2,41 @@
 
 const PORTRAIT_MOUTHS = new Set(["speakA", "speakB"]);
 const PORTRAIT_MOODS = new Set(["wail", "sad", "confused"]);
+const PORTRAIT_POSES = ["idle", "blink", "listening", "thinking", "speakA", "speakB", "wail", "sad", "confused"];
+const PORTRAIT_SHEETS = new Map([
+  ["banshee", {
+    columns: [0, 680, 1359, 2048],
+    rows: [[0, 652], [707, 1310], [1370, 1970]],
+    eyes: [
+      [373, 276], [1038, 268], [1699, 268],
+      [374, 928], [1033, 921], [1699, 920],
+      [374, 1578], [1032, 1568], [1688, 1567],
+    ],
+    eyeHeight: 282,
+  }],
+  ["wendigo", {
+    columns: [0, 699, 1366, 2048],
+    rows: [[0, 632], [686, 1305], [1358, 1975]],
+    eyes: [
+      [376, 291], [1029, 295], [1695, 292],
+      [375, 958], [1032, 959], [1697, 960],
+      [374, 1623], [1034, 1623], [1693, 1623],
+    ],
+    eyeHeight: 302,
+    featherEdges: true,
+  }],
+  ["poltergeist", {
+    columns: [0, 689, 1356, 2048],
+    rows: [[0, 671], [722, 1335], [1384, 1999]],
+    eyes: [
+      [377, 337], [1027, 338], [1688, 335],
+      [376, 1010], [1031, 1009], [1684, 1008],
+      [375, 1620], [1032, 1631], [1682, 1627],
+    ],
+    eyeHeight: 345,
+    featherEdges: true,
+  }],
+]);
 
 function loadPortraitImage(src) {
   const image = new Image();
@@ -9,20 +44,13 @@ function loadPortraitImage(src) {
   return image.decode().then(() => image, () => null);
 }
 
-async function loadBansheeSheet() {
-  const sheet = await loadPortraitImage("/assets/banshee/sprite-sheet.png");
+async function loadPortraitSheet(folder, { columns, rows, eyes, eyeHeight, featherEdges }) {
+  const sheet = await loadPortraitImage(`/assets/${folder}/sprite-sheet.png`);
   if (!sheet) return null;
 
   // Crop above the captions and register each face to a common eye position.
-  const columns = [0, 680, 1359, 2048];
-  const rows = [[0, 652], [707, 1310], [1370, 1970]];
-  const poses = [
-    ["idle", 373, 276], ["blink", 1038, 268], ["listening", 1699, 268],
-    ["thinking", 374, 928], ["speakA", 1033, 921], ["speakB", 1699, 920],
-    ["wail", 374, 1578], ["sad", 1032, 1568], ["confused", 1688, 1567],
-  ];
-
-  const frames = await Promise.all(poses.map(async ([name, eyeX, eyeY], index) => {
+  const frames = await Promise.all(PORTRAIT_POSES.map(async (name, index) => {
+    const [eyeX, eyeY] = eyes[index];
     const column = index % 3;
     const left = columns[column];
     const [top, bottom] = rows[Math.floor(index / 3)];
@@ -33,8 +61,24 @@ async function loadBansheeSheet() {
     canvas.height = 700;
     const ctx = canvas.getContext("2d");
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const y = 282 - eyeY + top;
-    ctx.drawImage(sheet, left, top, width, height, 400 - eyeX + left, y, width, height);
+    const x = 400 - eyeX + left;
+    const y = eyeHeight - eyeY + top;
+    ctx.drawImage(sheet, left, top, width, height, x, y, width, height);
+    if (featherEdges) {
+      // Dissolve the sheet's straight edges into the CRT mist.
+      const sides = ctx.createLinearGradient(x, 0, x + width, 0);
+      sides.addColorStop(0, "black");
+      sides.addColorStop(48 / width, "transparent");
+      sides.addColorStop(1 - 48 / width, "transparent");
+      sides.addColorStop(1, "black");
+      ctx.fillStyle = sides;
+      ctx.fillRect(x, y, width, height);
+      const crown = ctx.createLinearGradient(0, y, 0, y + 24);
+      crown.addColorStop(0, "black");
+      crown.addColorStop(1, "transparent");
+      ctx.fillStyle = crown;
+      ctx.fillRect(x, y, width, 24);
+    }
     const hem = y + height;
     const mist = ctx.createLinearGradient(0, hem - 168, 0, hem);
     mist.addColorStop(0, "transparent");
@@ -58,6 +102,7 @@ class GhostPortrait {
     this.fallback = column.querySelector(".ghost-img");
     this.motion = matchMedia("(prefers-reduced-motion: reduce)");
     this.generation = 0;
+    this.sheetFrames = new Map();
   }
 
   async prepare(folder) {
@@ -65,21 +110,23 @@ class GhostPortrait {
     this.frames = {};
     if (!/^[a-z0-9-]+$/.test(folder || "")) return;
     const generation = this.generation;
-    if (folder === "banshee") {
-      const poses = await (this.bansheeFrames ??= loadBansheeSheet());
+    const sheet = PORTRAIT_SHEETS.get(folder);
+    if (sheet) {
+      if (!this.sheetFrames.has(folder)) this.sheetFrames.set(folder, loadPortraitSheet(folder, sheet));
+      const poses = await this.sheetFrames.get(folder);
       if (generation !== this.generation) return;
       if (poses?.idle) {
         this.frames = poses;
         this.column.classList.add("portrait-phosphor");
         return;
       }
-      this.bansheeFrames = undefined;
+      this.sheetFrames.delete(folder);
     }
     const load = async name => (await loadPortraitImage(`/assets/${folder}/${name}.png`))?.src;
     const idle = await load("idle");
     if (!idle || generation !== this.generation) return;
     this.frames.idle = idle;
-    for (const name of ["blink", "listening", "thinking", "speakA", "speakB", "wail", "sad", "confused"]) {
+    for (const name of PORTRAIT_POSES.slice(1)) {
       void load(name).then(src => { if (generation === this.generation) this.frames[name] = src; });
     }
   }

@@ -29,7 +29,6 @@ inclusion: always
 - Set the revealed name in ivory IBM Plex Mono on a dark backing at the viewport center. Match the **Contacting a spirit** heading to the same weight and tracking, and keep the lens in front of the name.
 - Carry the same green wisps sideways across the bottom of the board and flicker the amber candle glows. Keep the center clear and hold the atmosphere still for reduced motion.
 - Let the Ouija sequence finish at GOODBYE before opening the terminal.
-- LLM analysis pre-fetched while Screen 2 plays so it is ready on arrival at Screen 3.
 
 ## Transition (Screen 2 → Screen 3)
 - Candle flicker fade to black (0.5 s), 300 ms static pause, CRT power-on from a horizontal clip-path (0.8 s expand + 0.5 s fade-out).
@@ -37,6 +36,7 @@ inclusion: always
 ## Screen 3 — CRT Terminal
 - Terminal stage: `position:fixed; inset:0`; `background-size: 100% 100%` (CRT image covers full window, no letterboxing).
 - Text column: left 60%, scrollable `<div>`, input fixed at bottom.
+- Begin with contact status, Codex matches with citations, and a readiness line. The ghost responds after the user submits input.
 - Ghost column: right 35%, ghost `<img>` fills ~75% of stage height, vertically centred.
 - Ghost image: `mix-blend-mode: screen`; no `filter`, no `box-shadow`, no background colour.
 - No parent of the ghost `<img>` may set `transform`, `opacity`, `filter`, or non-auto `z-index` — these create isolated stacking contexts that break `mix-blend-mode: screen`.

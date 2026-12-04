@@ -41,7 +41,6 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 - WHILE the board is visible, THE SYSTEM SHALL use the same sideways green smoke as the upload screen along the foot of the board and keep the central lettering readable. Wisps move and fade with elapsed time. Amber candle flicker stays aligned with the painted flames.
 - WHEN the final character has been revealed, THE SYSTEM SHALL move the lens to GOODBYE, fit the planchette within the lower edge while keeping the lens on target, continue the atmosphere through the 1.5 s hold, then remove the canvas.
 - WHEN reduced motion is enabled, THE SYSTEM SHALL hold the smoke and candlelight still and place the lens directly on each calibrated target.
-- LLM in-depth analysis is pre-fetched (`prefetchAnalysis()`) while Screen 2 plays.
 
 ## Transition (Screen 2 → Screen 3)
 - Overlay fades to black (0.5 s).
@@ -51,25 +50,17 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 ## Screen 3: CRT terminal (`#screen-terminal`)
 - Terminal stage is `position:fixed; inset:0` with `background-image: url(terminal.png); background-size: 100% 100%`. No letterboxing.
 - Layout: flex row inside the stage.
-  - **Text column** (flex 60%): header (ghost name + service name), scrollable output `div`, fixed input row at bottom.
+  - **Text column** (flex 60%): ghost-name header, scrollable output `div`, fixed input row at bottom. Use IBM Plex Mono across the header, output, and prompt, with a shared size for input and output.
   - **Ghost column** (flex 35%): ghost `<img>` fills ~75% of stage height, vertically centred.
-- The portrait appears when the terminal prints the summoned ghost's greeting. The green `GhostFX.cutGhost()` image is the fallback for a missing body or idle frame.
-- Display the summoned ghost, its primary classification, and any secondary errors with their evidence lines before the analysis.
-- Animated bodies use two registered frames with a 120 ms crossfade and screen blending. The portrait reacts to input, response latency, typed text, and mood. Reduced motion disables portrait float, glitch, and shake.
+- The portrait appears when the terminal opens. The green `GhostFX.cutGhost()` image is the fallback for a missing body or idle frame.
+- Animated bodies use two registered frames with state-specific crossfades and screen blending. The portrait reacts to input, response latency, typed text, and mood. Reduced motion disables portrait float, glitch, and shake.
+- Banshee, Wendigo, and Poltergeist share the sprite-sheet loader in `public/ghostPortrait.js`. Each sheet registers its poses to a common eye position and fades the lower edge into the CRT mist. The primary Codex error selects the name and body.
 - To add a body, put aligned PNGs in `public/assets/<portrait>/` and set `portrait: "<portrait>"` on the relevant entries in `src/ghostCodex.ts`. Supply `idle.png`, `blink.png`, `listening.png`, `thinking.png`, `speakA.png`, `speakB.png`, `wail.png`, `sad.png`, and `confused.png`. Missing reaction frames use `idle.png`.
 - The planchette never appears on this screen.
 
-## In-depth analysis on arrival
-- Pre-fetched during Screen 2 via `POST /api/seance/{sessionId}/ask`.
-- Prompt asks for first-person analysis in exactly these six sections:
-  1. Who I was
-  2. My final moments (timeline)
-  3. What killed me (root cause)
-  4. The evidence (cited lines)
-  5. How to stop it happening again (concrete fix)
-  6. What I cannot remember (missing evidence)
-- Token limit raised to ≥ 2048 so the reply is never cut off.
-- If LLM fails, show the same sections from the parsed autopsy and offer `retry`.
+## On-demand chat
+- Open the terminal with local contact, Codex evidence, and readiness messages. Request a ghost reply only when the user submits input.
+- `autopsy` displays the parsed crash evidence on request. If a chat request fails, show available evidence for that session.
 
 ## Terminal commands
 See `src/terminalCommands.ts` for the full command list (`help`, `autopsy`, `cause`, `line N`, `export`, `banish`). Anything else is forwarded to the ghost.
