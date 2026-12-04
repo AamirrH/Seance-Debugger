@@ -96,7 +96,7 @@ export interface CodexIdentity {
   ghostName: string;
   inspiration: string;
   spiritType: string;
-  portrait?: string;
+  portrait: string;
 }
 
 export interface ClassifiedError extends CodexIdentity {
@@ -112,6 +112,7 @@ export const GHOST_CODEX: readonly (CodexIdentity & { signature: RegExp })[] = R
   ...rule,
   category: CATEGORIES[rule.id.split(".")[0] as Category],
   spiritType: rule.spiritType ?? rule.inspiration,
+  portrait: rule.portrait ?? "wraith",
 }));
 
 export function codexError(entry: typeof GHOST_CODEX[number], lines: number[]): ClassifiedError {

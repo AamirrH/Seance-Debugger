@@ -76,14 +76,14 @@ describe("Codex ghost chat", () => {
     expect(llm.mock.calls[0][1]?.systemPrompt).toContain(`You are ${ghostName}. Your spirit type is ${spiritType}.`);
   });
 
-  it("gives an unclassified spirit a generic ghost identity", async () => {
-    const llm = vi.mocked(callLLM).mockResolvedValue("I am a ghost.");
+  it("gives an unclassified spirit the default Wraith identity", async () => {
+    const llm = vi.mocked(callLLM).mockResolvedValue("I am a Wraith.");
     await askGhost("What are you?", {
       ...session,
       ghostName: "PARCELGEIST",
       classification: { source: "unclassified", errors: [] },
     });
-    expect(llm.mock.calls[0][1]?.systemPrompt).toContain("You are PARCELGEIST. Your spirit type is Ghost.");
+    expect(llm.mock.calls[0][1]?.systemPrompt).toContain("You are PARCELGEIST. Your spirit type is Wraith.");
   });
 
   it("flags citations to unsent lines and bounds a malformed range", async () => {
