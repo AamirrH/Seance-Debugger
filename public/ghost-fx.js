@@ -36,11 +36,14 @@
   const LETTER_MAP_URL = "/letterMap.json";
   // Edited from "Glass sliding.m4a" by amyvmallett (CC0): https://freesound.org/people/amyvmallett/sounds/677243/
   const SLIDE_SRC      = "/assets/planchette-slide.wav";
+  // Edited from "Videogame Talk Beep" by nugsano (CC0): https://freesound.org/people/nugsano/sounds/842201/
+  const TALK_SRC       = "/assets/ghost-talk-beep.wav";
 
   let skipped      = false;
   let ghostDataURL = null;
   let smokeTexture;
   let audioContext, slideBuffer, slideLoading, slideSource;
+  let talkBuffer, talkLoading, talkSound;
 
   // ══════════════════════════════════════════════════════════════════════════
   // HELPERS
@@ -111,19 +114,58 @@
     return { play, stop };
   }
 
+  async function loadAudioBuffer(context, url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Could not load audio: " + url);
+    return context.decodeAudioData(await response.arrayBuffer());
+  }
+
   function prepareSlideAudio() {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const context = resumeAudioContext();
     if (!context || slideBuffer || slideLoading) return;
-    slideLoading = fetch(SLIDE_SRC)
-      .then(response => {
-        if (!response.ok) throw new Error("Could not load planchette audio");
-        return response.arrayBuffer();
-      })
-      .then(bytes => context.decodeAudioData(bytes))
+    slideLoading = loadAudioBuffer(context, SLIDE_SRC)
       .then(buffer => { slideBuffer = buffer; })
       .catch(() => {})
       .finally(() => { slideLoading = undefined; });
+  }
+
+  function prepareTalkAudio() {
+    const context = resumeAudioContext();
+    if (!context || talkBuffer || talkLoading) return;
+    talkLoading = loadAudioBuffer(context, TALK_SRC)
+      .then(buffer => { talkBuffer = buffer; })
+      .catch(() => {})
+      .finally(() => { talkLoading = undefined; });
+  }
+
+  function startTalkSound() {
+    if (talkSound) return true;
+    if (!talkBuffer || audioContext?.state !== "running") return false;
+    const source = audioContext.createBufferSource();
+    const gain = audioContext.createGain();
+    source.buffer = talkBuffer;
+    source.loop = true;
+    gain.gain.value = 0.22;
+    source.connect(gain).connect(audioContext.destination);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start();
+    talkSound = { source, gain };
+    return true;
+  }
+
+  function stopTalkSound() {
+    if (!talkSound) return;
+    const { source, gain } = talkSound;
+    talkSound = undefined;
+    const now = audioContext.currentTime;
+    const end = now + 0.008;
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0, end);
+    source.stop(end);
   }
 
   function startSlideSound(remainingMs) {
@@ -590,5 +632,8 @@
   }
 
   // ── Public API ─────────────────────────────────────────────────────────────
-  window.GhostFX = { spell, skip, cutGhost, playDeskSmoke, playCrtSmoke, prepareSlideAudio, createUploadAmbience };
+  window.GhostFX = {
+    spell, skip, cutGhost, playDeskSmoke, playCrtSmoke, prepareSlideAudio, createUploadAmbience,
+    prepareTalkAudio, startTalkSound, stopTalkSound,
+  };
 })();

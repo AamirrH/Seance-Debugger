@@ -64,6 +64,7 @@ Supersedes the screen flow in the ghost-visuals ornamental spec. Backend, parser
 
 ## On-demand chat
 - Open the terminal with local contact, Codex evidence, and readiness messages. Request a ghost reply only when the user submits input.
+- Loop the talk beep while the ghost's reply types. Stop at the end of the reply, on interruption, or when leaving the terminal.
 - `autopsy` displays the parsed crash evidence on request. If a chat request fails, show available evidence for that session.
 
 ## Terminal commands
